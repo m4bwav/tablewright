@@ -97,7 +97,8 @@ LICENCE = """Pathfinder 2e and Starfinder 2e encounter tables (XP budget, charac
 game mechanics under the ORC License (https://paizo.com/orclicense, text by Azora Law).
 ORC Notice / attribution: this product is based on the following Licensed Material:
 Pathfinder GM Core, (c) 2023 Paizo Inc.; Starfinder GM Core, (c) Paizo Inc.
-(encounter building rules; https://2e.aonprd.com/Rules.aspx?ID=2716, https://2e.aonsrd.com/rules/793-xp-budget).
+(encounter building rules; subsystem numbers for vp, influence, research, infiltration
+and starship scene XP: Starfinder 2e GM Core, Paizo, ORC License; https://2e.aonprd.com/Rules.aspx?ID=2716, https://2e.aonsrd.com/rules/793-xp-budget).
 D&D 2024 encounter tables: This work includes material taken from the System Reference Document 5.2.1
 ("SRD 5.2.1") by Wizards of the Coast LLC and available at https://www.dndbeyond.com/srd.
 The SRD 5.2.1 is licensed under the Creative Commons Attribution 4.0 International License (CC-BY-4.0)
@@ -871,6 +872,8 @@ MEMENTOS = ("clue", "loss", "gain", "plea", "curse", "known-foe")
 
 def cmd_prep(a):
     """Check a session card: an opening, N leads, NPCs that each want something, fights with a way out."""
+    if a.secret:
+        return prep_secret(a)
     if a.players:
         return prep_players(a)
     if a.finale:
@@ -1340,6 +1343,8 @@ def cmd_npcs(a):
     """Three-line NPC cards: '- Name: look; doing now; hook because why'."""
     if a.whereabouts:
         return npcs_whereabouts(a)
+    if a.cast:
+        return npcs_cast(a)
     if not a.card:
         die("npcs needs a card, or --whereabouts TIME")
     sec = prep_sections(Path(a.card).read_text(encoding="utf-8"))
@@ -1556,6 +1561,8 @@ def report(errs, warns, ok):
 def cmd_villain(a):
     """Villain cards: one '## Name' section each with wants:, public:, reach:, 2+ harm:, offers with 2+ options."""
     sec = prep_sections(Path(a.card).read_text(encoding="utf-8"))
+    if a.proxies:
+        return villain_proxies(sec)
     if a.org:
         if not sec:
             die("no '## Name' sections")
@@ -3986,6 +3993,8 @@ def cmd_rooms(a):
     if a.force:
         return rooms_force(a)
     rooms = load_list(a.file, "rooms")
+    if a.showcase:
+        return rooms_showcase(rooms)
     if a.readaloud:
         return rooms_readaloud(rooms)
     if a.surrender:
@@ -6143,6 +6152,8 @@ def cmd_site(a):
     """Site prep JSON: location, entries, upkeep, ecology, visitors; doors, drops, treasure, rumours; a clock with signs."""
     if a.bluffs is not None:
         return site_bluffs(a)
+    if a.signs:
+        return site_signs(load_json(a.file))
     if a.recorrupt is not None:
         return site_recorrupt(a)
     if a.edge or a.ward:
@@ -6654,6 +6665,8 @@ ADVENTURE_PILLARS = ("combat", "social", "explore", "either")
 def cmd_adventure(a):
     """Adventure JSON {scenes: [{name, pillar, optional}]}: --pillars counts required and optional scenes per
     pillar; warns when combat or social is missing, one pillar holds over half, or nothing is optional."""
+    if a.kinds:
+        return adventure_kinds(a)
     if a.false_patron:
         return adventure_false_patron(a)
     if a.matrix:
@@ -7402,6 +7415,8 @@ def cmd_fightcard(a):
     """Fight card JSON {name, boss, tiers: [{name, tactics, roster: {foe: count}, hp}], hatches: [{trigger, effect}]}:
     tiers must differ in tactics or roster kinds, not only HP or counts; a boss fight wants 2+ escape hatches."""
     d = load_json(a.file)
+    if a.template:
+        return fightcard_template(d)
     errs, warns = [], []
     tiers = d.get("tiers") or []
     for i, t in enumerate(tiers):
@@ -10809,6 +10824,437 @@ def rumor_calendar(a):
     report(errs, warns, f"{len(items)} news item(s)")
 
 
+# 0.44.0: Starfinder 2e GM Core subsystems (ORC numbers), DM's Option High-Level Campaigns and Dungeonscape ideas.
+SF2E_ORC = "Starfinder 2e GM Core, Paizo, ORC License"
+VP_DURATION = {"quick": (3, 5, []), "long": (7, 10, [4]), "session": (15, 25, [5, 10, 15]),
+               "sideline": (15, 20, [5, 10, 15]), "forefront": (25, 50, None)}
+DEGREE = {"cs": 2, "s": 1, "f": 0, "cf": -1}
+
+
+def split_rolls(text):
+    out = [x.strip().lower() for x in (text or "").split(",") if x.strip()]
+    for x in out:
+        if x.split(":")[-1] not in DEGREE:
+            die(f"roll {x!r}: want cs, s, f or cf")
+    return out
+
+
+def cmd_vp(a):
+    """Victory points scaled by duration; tally degree-of-success rolls into a named track."""
+    lo, hi, th = VP_DURATION[a.duration]
+    end = a.end or lo
+    if th is None:
+        th = list(range(10, end, 10))
+    print(f"{a.duration}: end point {lo}-{hi} (pick the low end when DCs run high); "
+          f"thresholds {', '.join(map(str, th)) or 'none'}  [{SF2E_ORC}]")
+    print("give a partial benefit or a twist at each threshold")
+    if not a.rolls:
+        return
+    pts = 0 if a.mode == "accumulate" else end
+    hit = set()
+    for i, r in enumerate(split_rolls(a.rolls), 1):
+        d = DEGREE[r]
+        pts = pts + d if a.mode == "accumulate" else pts - d
+        pts = max(0, pts)
+        line = f"roll {i} {r}: {a.name} {pts}"
+        for t in th:
+            past = pts >= t if a.mode == "accumulate" else end - pts >= t
+            if past and t not in hit:
+                hit.add(t)
+                line += f" (threshold {t})"
+        print(line)
+        if (a.mode == "accumulate" and pts >= end) or (a.mode == "diminish" and pts <= 0):
+            print(f"done: {a.name} reached the end point after {i} roll(s)")
+            return
+    print(f"not done: {a.name} at {pts} of {end if a.mode == 'accumulate' else 0}")
+
+
+def cmd_influence(a):
+    """Influence NPC card {name, perception, will, discovery {skill: dc}, skills {skill: dc}, thresholds
+    [{points, concession}], resistances, weaknesses, rounds, phases}; --rolls influence:s,discover:cf."""
+    d = load_json(a.file)
+    errs, warns = [], []
+    for k in ("perception", "will", "discovery", "skills", "thresholds"):
+        if not d.get(k):
+            errs.append(f"no {k}")
+    sk = d.get("skills") or {}
+    if sk and list(sk.values()) != sorted(sk.values()):
+        warns.append("skills not ordered by DC, lowest first")
+    th = [t.get("points", 0) for t in d.get("thresholds") or []]
+    if th != sorted(th):
+        errs.append("thresholds not rising")
+    for t in d.get("thresholds") or []:
+        if not t.get("concession"):
+            errs.append(f"threshold {t.get('points')}: no concession")
+    for k in ("resistances", "weaknesses"):
+        if not d.get(k):
+            warns.append(f"no {k} (topics at +2 or -2 DC)")
+    ph = d.get("phases") or []
+    if not ph:
+        warns.append("no phases: tie rounds to the event (courses of a dinner, speeches)")
+    elif d.get("rounds") and d["rounds"] != len(ph):
+        warns.append(f"{d['rounds']} rounds but {len(ph)} phases")
+    pts = 0
+    for i, r in enumerate(split_rolls(a.rolls), 1):
+        act, _, deg = r.rpartition(":")
+        if act.startswith("disc"):
+            print(f"roll {i} discover {deg}: " + {"cs": "learn two facts", "s": "learn one fact", "f": "nothing",
+                                                    "cf": "FALSE INFO: give a wrong fact"}[deg])
+        else:
+            pts = max(0, pts + DEGREE[deg])
+            got = [t.get("concession") for t in d.get("thresholds") or [] if pts >= t.get("points", 0)]
+            print(f"roll {i} influence {deg}: {pts} point(s)" + (f", concedes: {got[-1]}" if got else ""))
+    report(errs, warns, f"influence {d.get('name', '?')} [{SF2E_ORC}]")
+
+
+def cmd_research(a):
+    """Research library {topic, thresholds [{rp, reveal, backstory}], locations [{name, max_rp, checks [{skill, dc}]}],
+    clock or rival, events [{at, text}]}; --rolls Loc:s,... tracks RP per time unit."""
+    d = load_json(a.file)
+    errs, warns = [], []
+    th = sorted(d.get("thresholds") or [], key=lambda t: t.get("rp", 0))
+    locs = d.get("locations") or []
+    if not th or not locs:
+        die("research wants thresholds and locations")
+    top = th[-1].get("rp", 0)
+    cap = sum(l.get("max_rp", 0) for l in locs)
+    if cap < top:
+        errs.append(f"location caps sum to {cap}, below the top threshold {top}")
+    for l in locs:
+        if not l.get("max_rp"):
+            errs.append(f"{l.get('name', '?')}: no max_rp (cap so players move on)")
+    dcs = [c.get("dc", 0) for l in locs for c in l.get("checks") or []]
+    if dcs and min(dcs) > max(dcs) - 5:
+        warns.append(f"no low-DC way in: lowest check DC {min(dcs)} is within 5 of the highest")
+    for t in th[(len(th) + 1) // 2:]:
+        if t.get("backstory"):
+            warns.append(f"threshold {t.get('rp')}: backstory belongs in the low tiers, give crucial clues here")
+    if not (d.get("clock") or d.get("rival")):
+        warns.append("no clock or rival: research without pressure is a single roll")
+    if a.rolls:
+        got, total = {}, 0
+        events = {e.get("at"): e.get("text") for e in d.get("events") or []}
+        caps = {l.get("name", "").lower(): l.get("max_rp", 0) for l in locs}
+        for i, r in enumerate(split_rolls(a.rolls), 1):
+            loc, _, deg = r.rpartition(":")
+            if loc not in caps:
+                die(f"roll {r!r}: no location {loc!r}")
+            before = got.get(loc, 0)
+            got[loc] = max(0, min(caps[loc], before + DEGREE[deg]))
+            total += got[loc] - before
+            note = " (false discovery)" if deg == "cf" else " (capped, move on)" if got[loc] == caps[loc] else ""
+            print(f"unit {i} {loc} {deg}: RP {total}{note}")
+            if i in events:
+                print(f"event at {i}: {events[i]}")
+        print("reveals: " + ("; ".join(str(t.get("reveal")) for t in th if t.get("rp", 0) <= total) or "none"))
+    report(errs, warns, f"research {d.get('topic', '?')}: top {top} RP, caps {cap} [{SF2E_ORC}]")
+
+
+def cmd_infiltration(a):
+    """Plan {objectives [{name, needed, obstacles [{name, points}]}], prep {days_cap, activities_cap, days}};
+    --round s,f,cf (repeat) runs the awareness track; --prep runs the heist prep ledger."""
+    d = load_json(a.file)
+    if a.prep:
+        return infiltration_prep(d)
+    errs, warns = [], []
+    need = 0
+    for o in d.get("objectives") or []:
+        n = o.get("needed", 0)
+        need += n
+        offered = sum(x.get("points", 1) for x in o.get("obstacles") or [])
+        if offered <= n:
+            warns.append(f"{o.get('name', '?')}: obstacles offer {offered} point(s) for {n} needed; offer more")
+    if not need:
+        die("infiltration wants objectives with needed points")
+    fail = 2 * need
+    aw = d.get("awareness", 0)
+    for i, rnd in enumerate(a.round or [], 1):
+        rs = split_rolls(rnd)
+        before = aw
+        aw += 1 + sum(1 for r in rs if r == "f") + 2 * sum(1 for r in rs if r == "cf")
+        line = f"round {i}: awareness {aw}"
+        if aw // 5 > before // 5:
+            line += " (raise DCs by 1 or add a complication)"
+        print(line)
+        if aw >= fail:
+            print(f"failed: awareness {aw} reached {fail} (twice the {need} points needed)")
+            break
+    report(errs, warns, f"infiltration: {need} point(s) needed, fails at awareness {fail} [{SF2E_ORC}]")
+
+
+def infiltration_prep(d):
+    p = d.get("prep") or {}
+    errs, warns = [], []
+    days = p.get("days") or []
+    if p.get("days_cap") and len(days) > p["days_cap"]:
+        errs.append(f"{len(days)} prep days past the cap of {p['days_cap']}")
+    acts = [x.get("activity") for x in days]
+    if p.get("activities_cap") and len(set(acts)) > p["activities_cap"]:
+        errs.append(f"{len(set(acts))} kinds of activity past the cap of {p['activities_cap']}")
+    edge = 0
+    for i, x in enumerate(days, 1):
+        r = str(x.get("result", "")).lower()
+        if r not in DEGREE:
+            die(f"day {i}: result wants cs, s, f or cf")
+        gain = {"cs": 2, "s": 1, "f": 1, "cf": 1}[r]
+        edge += gain
+        secret = {"f": " (GM only: dud, fails when spent)", "cf": " (GM only: poisoned, backfires when spent)"}.get(r, "")
+        print(f"day {i} {x.get('activity')}: +{gain} edge{secret}")
+    every = max(3, 5 - edge // 3)
+    print(f"edge {edge}: each edge point turns a failed check into a success")
+    print(f"awareness thresholds every {every} (5, one sooner per 3 edge, min 3; our scaling)")
+    report(errs, warns, f"heist prep: {len(days)} day(s), {edge} edge [{SF2E_ORC}]")
+
+
+STARSHIP_XP = {-4: 10, -3: 15, -2: 20, -1: 30, 0: 40, 1: 60, 2: 80, 3: 100, 4: 120}
+
+
+def cmd_starship(a):
+    """Starship scene card {name, roles, victory, ending, threats [{name, routine}], level, party_level}."""
+    d = load_json(a.file)
+    errs, warns = [], []
+    if len(d.get("roles") or []) < 4:
+        errs.append(f"{len(d.get('roles') or [])} role(s); offer at least four each round")
+    for k in ("victory", "ending"):
+        if not d.get(k):
+            errs.append(f"no {k}")
+    if not d.get("threats"):
+        errs.append("no threats")
+    for t in d.get("threats") or []:
+        if not t.get("routine"):
+            errs.append(f"threat {t.get('name', '?')}: no routine")
+    lv, pl = d.get("level"), a.party_level if a.party_level is not None else d.get("party_level")
+    if lv is None or pl is None:
+        errs.append("no level (ship grade) or party_level")
+        report(errs, warns, "starship scene")
+    off = lv - pl
+    if off not in STARSHIP_XP:
+        errs.append(f"scene level {lv} is {off:+d} from the party; keep it within -4 to +4")
+    elif abs(off) > 1:
+        warns.append(f"scene at {off:+d}; design at party level -1 to +1")
+    if not errs:
+        print(f"scene XP: {STARSHIP_XP[off]} (level {lv} vs party {pl})")
+    report(errs, warns, f"starship scene {d.get('name', '?')} [{SF2E_ORC}]")
+
+
+def load_party(path):
+    d = load_json(path)
+    return d.get("pcs", []) if isinstance(d, dict) else d
+
+
+def cmd_subsystem(a):
+    """Spotlight check: every PC trains at least one listed skill; --checks Pc:skill,... flags repeats."""
+    skills = [s.strip().lower() for s in a.skills.split(",") if s.strip()]
+    errs, warns = [], []
+    pcs = load_party(a.party)
+    for p in pcs:
+        has = {k.lower() for k in (p.get("skills") or {})}
+        if not has & set(skills):
+            errs.append(f"{p.get('name', '?')}: none of the listed skills; add one they have")
+    last = None
+    for c in (a.checks or "").split(","):
+        c = c.strip().lower()
+        if c and c == last:
+            warns.append(f"{c} repeats back to back; push the spotlight to another PC or skill")
+        last = c or last
+    report(errs, warns, f"subsystem: {len(pcs)} PC(s), {len(skills)} skill(s) [{SF2E_ORC}]")
+
+
+DEFEAT_OPTS = ("surrender", "feigned surrender", "flee", "reversal", "fight on")
+DEFEAT_W = {"coerced": (10, 15, 10, 15, 50), "compelled": (25, 10, 0, 25, 40), "home": (15, 10, 40, 20, 15),
+            "loot": (25, 10, 50, 5, 10), "pride": (5, 15, 10, 50, 20)}
+MERCY_SHIFT = {"low": -10, "mid": 0, "high": 15}
+
+
+def cmd_defeat(a):
+    """A losing foe's response by motive, shifted by the party's mercy reputation. Weights ours."""
+    import random
+    w = list(DEFEAT_W[a.motive])
+    sh = MERCY_SHIFT[a.mercy_rep]
+    w[0] = max(0, w[0] + sh)
+    w[4] = max(0, w[4] - sh)
+    tot = sum(w)
+    print(f"{a.motive}, mercy {a.mercy_rep}: " + ", ".join(f"{o} {round(100 * x / tot)}%" for o, x in zip(DEFEAT_OPTS, w)))
+    pick = random.Random(a.seed).choices(DEFEAT_OPTS, weights=w)[0]
+    print(f"result: {pick}")
+    if pick == "flee":
+        print("break line of sight, change direction, block pursuit")
+
+
+def cmd_foeprep(a):
+    """Foe card {name, weaknesses [{what, shield, why}], strengths [{what, use, why}]}."""
+    d = load_json(a.file)
+    errs, warns = [], []
+    for k, need in (("weaknesses", "shield"), ("strengths", "use")):
+        xs = d.get(k) or []
+        if not xs:
+            errs.append(f"no {k}")
+        for x in xs:
+            if not x.get(need):
+                errs.append(f"{k[:-1] if k == 'strengths' else 'weakness'} {x.get('what', '?')}: no {need}")
+            if not x.get("why"):
+                warns.append(f"{x.get('what', '?')}: no why (the in-world reason)")
+    report(errs, warns, f"foe {d.get('name', '?')}")
+
+
+ENC_KINDS = ("combat", "deception", "delay", "dilemma", "event", "guardian", "interaction", "obstacle",
+             "puzzle", "skirmish", "surprise", "trap")
+
+
+def adventure_kinds(a):
+    """scenes [{name, kind, hinders}]: count the twelve kinds and lint the mix."""
+    sc = load_list(a.file, "scenes")
+    errs, warns = [], []
+    n = {}
+    for s in sc:
+        k = str(s.get("kind", "")).lower()
+        if k not in ENC_KINDS:
+            errs.append(f"{s.get('name', '?')}: kind {k!r} not one of {', '.join(ENC_KINDS)}")
+        n[k] = n.get(k, 0) + 1
+        if k == "trap" and (a.level or 0) >= 11 and not s.get("hinders"):
+            warns.append(f"{s.get('name', '?')}: a damage-only trap at level {a.level}; make it hinder (split, delay)")
+    for k in ENC_KINDS:
+        if n.get(k):
+            print(f"{k}: {n[k]}")
+    if len([k for k in n if k in ENC_KINDS]) < min(4, len(sc)):
+        warns.append(f"only {len(n)} kind(s); mix in more")
+    if n.get("surprise", 0) > 1:
+        warns.append(f"{n['surprise']} surprises; use them sparingly, each with a way to spot it")
+    if n.get("deception") and not n.get("interaction"):
+        warns.append("deception with no honest interaction; lies only work beside truth")
+    report(errs, warns, f"adventure: {len(sc)} scene(s), {len(n)} kind(s)")
+
+
+def cmd_threats(a):
+    """Plan {threats [{name, source}], partial_failure}: two independent sources and a survivable loss."""
+    d = load_json(a.file)
+    errs, warns = [], []
+    src = {str(t.get("source") or t.get("name")).lower() for t in d.get("threats") or []}
+    if len(src) < 2:
+        warns.append(f"{len(src)} threat source(s); add a second, independent one so the plot outlives one win")
+    if not d.get("partial_failure"):
+        warns.append("no partial_failure: what the world looks like if the party half-loses")
+    report(errs, warns, f"threats: {len(src)} source(s)")
+
+
+def villain_proxies(sec):
+    errs = []
+    for name, b in sec.items():
+        key = lambda k: [x.split(":", 1)[1].strip() for x in b if x.lower().startswith(k + ":")]
+        if not (key("proxy") or key("remote")):
+            errs.append(f"{name}: no proxy: or remote: (how it acts without risking itself)")
+        for k, why in (("target", "an off-stage target: home, friends, business"), ("diversion", "a diversion that forces a choice"),
+                       ("edge", "an unknown edge it holds back")):
+            if not key(k):
+                errs.append(f"{name}: no {k}: ({why})")
+    report(errs, [], f"{len(sec)} villain(s) with proxies")
+
+
+def cmd_worldhop(a):
+    """Visited world {name, time, magic, technology, ecology, quirk, powers_changed}: each rated against home."""
+    d = load_json(a.file)
+    errs, warns = [], []
+    for k in ("time", "magic", "technology", "ecology"):
+        if not d.get(k):
+            errs.append(f"no {k} (rate it against home: higher, lower, same, absent, strange)")
+    if not d.get("quirk"):
+        errs.append("no quirk")
+    if not d.get("powers_changed"):
+        warns.append("no powers_changed: which PC powers work differently here")
+    report(errs, warns, f"world {d.get('name', '?')}")
+
+
+def fightcard_template(d):
+    fights = d.get("fights") or [d]
+    errs, warns = [], []
+    seen = {}
+    for f in fights:
+        n, t = f.get("name", "?"), f.get("template") or {}
+        for k in ("focus", "entry_side", "start_spots", "supports"):
+            if not t.get(k):
+                errs.append(f"{n}: template has no {k}")
+        for s in t.get("supports") or []:
+            if not s.get("counters"):
+                errs.append(f"{n}: support {s.get('role', '?')} names no party response it counters")
+        sig = tuple(sorted(str(s.get("role")) for s in t.get("supports") or []))
+        foc = str(t.get("focus", "")).lower()
+        if foc and seen.get(foc) == sig:
+            warns.append(f"{n}: focus {foc} repeats with the same template; change the supports")
+        seen.setdefault(foc, sig)
+        if f.get("keyed_to_pcs") and not f.get("scouted"):
+            warns.append(f"{n}: tactics keyed to the real PCs but the foes never scouted them; build against a generic party")
+    report(errs, warns, f"{len(fights)} fight template(s)")
+
+
+def rooms_showcase(rooms):
+    errs, warns = [], []
+    score = lambda r: len(r.get("features") or []) + len(r.get("terrain") or [])
+    fights = [(f, r) for r in rooms for f in r.get("fights") or []]
+    if not fights:
+        die("--showcase wants fights [{name, threat, climax}] in rooms")
+    best = max(rooms, key=score)
+    top = max(f.get("threat", 0) for f, _ in fights)
+    if not any(f.get("threat", 0) == top for f in best.get("fights") or []):
+        warns.append(f"{best.get('name', '?')} has the most features but none of the top-threat fights")
+    for f, r in fights:
+        if f.get("climax") and score(r) == 0:
+            warns.append(f"climax {f.get('name', '?')} sits in a bare room ({r.get('name', '?')})")
+    report(errs, warns, f"showcase: best room {best.get('name', '?')}")
+
+
+def site_signs(d):
+    errs, warns = [], []
+    for f in d.get("factions") or []:
+        own = {x.lower() for x in f.get("rooms") or []}
+        out = [s for s in f.get("signs") or [] if str(s.get("where", "")).lower() not in own]
+        if len(out) < len(f.get("signs") or []):
+            warns.append(f"faction {f.get('name', '?')}: a sign inside its own rooms tells nothing new")
+        if not out:
+            warns.append(f"faction {f.get('name', '?')}: no signs outside its rooms; the PCs meet it blind")
+    report(errs, warns, f"{len(d.get('factions') or [])} faction(s) with signs")
+
+
+CAST_ROLES = ("helper", "trader", "prisoner", "seeker", "plotter", "worshipper", "hermit", "guide",
+              "deserter", "collector", "keeper", "outcast")
+
+
+def npcs_cast(a):
+    import random
+    if a.card:
+        d = load_json(a.card)
+        errs, warns = [], []
+        cast = d.get("cast") or []
+        if not any(not c.get("hostile") for c in cast):
+            warns.append("no non-hostile figure in the cast; add someone to talk to")
+        for c in cast:
+            if not c.get("if_never"):
+                warns.append(f"{c.get('name', '?')}: no if_never (what it does if the PCs never come)")
+        return report(errs, warns, f"dungeon cast: {len(cast)}")
+    rng = random.Random(a.seed)
+    print("cast role: " + " + ".join(rng.sample(CAST_ROLES, max(1, a.roll or 1))))
+    print("ask: goal, resources, what it still lacks, what it does if the PCs never come")
+
+
+def prep_secret(a):
+    d = load_json(a.card)
+    errs, warns = [], []
+    pcs = d.get("pcs") or []
+    for p in pcs:
+        miss = [k for k in ("ac", "fort", "ref", "will", "perception", "search") if p.get(k) is None]
+        if miss:
+            warns.append(f"{p.get('name', '?')}: missing {', '.join(miss)}")
+        print(f"{p.get('name', '?')}: AC {p.get('ac', '?')}, Fort {p.get('fort', '?')}, Ref {p.get('ref', '?')}, "
+              f"Will {p.get('will', '?')}, Perception {p.get('perception', '?')}, Search {p.get('search', '?')}")
+    srch = [p["search"] for p in pcs if isinstance(p.get("search"), int)]
+    t10 = max(srch) + 10 if srch else None
+    if t10 is not None:
+        print(f"party take-10 search: {t10}")
+        for t in d.get("traps") or []:
+            if t.get("dc", 0) > t10 and not t.get("reason"):
+                warns.append(f"trap {t.get('name', '?')}: DC {t['dc']} above the take-10 search {t10} with no reason")
+    report(errs, warns, f"secret-check card: {len(pcs)} PC(s)")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="tt.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -10903,6 +11349,7 @@ def main(argv=None):
     s.add_argument("--review", action="store_true", help="proofreader, director and playtester passes over ## Scenes")
     s.add_argument("--short", action="store_true", help="with --review: print the drop order")
     s.add_argument("--party", action="append", help="with --review: a character JSON to check for bypass powers")
+    s.add_argument("--secret", action="store_true", help="card is JSON {pcs [{ac, fort, ref, will, perception, search}], traps}")
     s.add_argument("--rotation", action="store_true", help="warn on two fights of one type: in a row and more than 4")
     s.add_argument("--purpose", action="store_true", help="every fight needs purpose: (show-villain, warning, ...)")
     s.add_argument("--end", help="HH:MM the session ends; prints when the climax must start")
@@ -10930,6 +11377,7 @@ def main(argv=None):
     s = sub.add_parser("npcs", help="check three-line NPC cards")
     s.add_argument("card", nargs="?")
     s.add_argument("--whereabouts", choices=list(WHEREABOUTS), help="where a key NPC is at this time of day")
+    s.add_argument("--cast", action="store_true", help="dungeon cast roles (--roll N mixes); with a card {cast} lint it")
     s.add_argument("--roll", type=int); s.add_argument("--seed", type=int); s.add_argument("--but", action="store_true", help="warn on NPCs with no contradiction")
     s.add_argument("--agenda", action="store_true", help="warn on NPCs without 2+ goals: and a tell:")
     s.add_argument("--recurring", action="store_true", help="recurring NPCs: reacts, danger, questions, survival, unique names")
@@ -10970,6 +11418,7 @@ def main(argv=None):
     s.add_argument("--scheme", action="store_true", help="motive, side_goal, 3+ step: with interrupt:, if_wins:, 2+ stop:")
     s.add_argument("--org", action="store_true", help="organisation cards: delivers, resources, structure, edge, change, conformity, 3+ audience")
     s.add_argument("--interview", action="store_true", help="occupation, success, if_fails, obstacle, trust, leisure, home, twist, excess")
+    s.add_argument("--proxies", action="store_true", help="proxy: or remote:, target:, diversion:, edge:")
     s.add_argument("--key", action="store_true", help="key: the tool that beats the weakness, kept: outside the lair")
     s.set_defaults(fn=cmd_villain)
     s = sub.add_parser("twist", help="check a set of planned twists")
@@ -11168,7 +11617,8 @@ def main(argv=None):
                                            help="first-session card: each scenario teaches, forgives and debriefs")
     s.set_defaults(fn=cmd_oneshot)
     s = sub.add_parser("fightcard", help="check a fight card: tiers that change tactics, escape hatches")
-    s.add_argument("file"); s.set_defaults(fn=cmd_fightcard)
+    s.add_argument("file"); s.add_argument("--template", action="store_true", help="focus, entry side, start spots, supports that counter")
+    s.set_defaults(fn=cmd_fightcard)
     s = sub.add_parser("sandbox", help="check a hex sandbox kit (sandbox.json): keys, homes, rumors, clash, factions")
     s.add_argument("file"); s.add_argument("--party", type=int, default=4); s.set_defaults(fn=cmd_sandbox)
     s = sub.add_parser("tpk", help="what to do after a total party kill, by cause")
@@ -11273,6 +11723,7 @@ def main(argv=None):
     s.add_argument("--muffle", action="store_true", help="which rooms hear a noise: true room; muffled rooms damp it")
     s.add_argument("--teleport", action="store_true", help="teleport tables: every result reaches an exit; a bypass")
     s.add_argument("--hooks", action="store_true", help="hooks gated by a check need later: how they resolve")
+    s.add_argument("--showcase", action="store_true", help="top-threat fights in the best rooms, no climax in a bare room")
     s.add_argument("--surrender", action="store_true", help="occupied rooms need schedule: and surrender: or flee:")
     s.add_argument("--readaloud", action="store_true", help="lint read_aloud: exact feet, words that tell players what they think")
     s.add_argument("--shift", action="store_true", help="day and night occupants per room; rank-gated stairs need a guard")
@@ -11411,6 +11862,7 @@ def main(argv=None):
     s.add_argument("--minus-per-live", type=int, default=1, help="--recorrupt: days sooner per living villain")
     s.add_argument("--live", type=int, default=3, help="--recorrupt: villains alive at the start")
     s.add_argument("--snitch", action="store_true", help="non-hostile residents need if_left")
+    s.add_argument("--signs", action="store_true", help="factions [{name, rooms, signs [{where, what}]}]: signs outside own rooms")
     s.add_argument("--food", action="store_true", help="creatures: predators the prey can feed, guardians' food")
     s.add_argument("--prey-per", type=int, default=PREY_PER_PREDATOR, help="--food: prey each predator needs")
     s.add_argument("--purpose", choices=list(SITE_PURPOSE), help="check keyed areas against the site's purpose")
@@ -11508,6 +11960,8 @@ def main(argv=None):
     s.add_argument("--day", action="store_true", help="fight load per day between long rests; three hard in a row")
     s.add_argument("--cap", type=float, default=DAY_CAP, help="--day: load a party can take (ours)")
     s.add_argument("--matrix", choices=MATRICES, help="events and scenes against a plot matrix")
+    s.add_argument("--kinds", action="store_true", help="scenes [{kind}] across twelve encounter kinds")
+    s.add_argument("--level", type=int, help="--kinds: party level (11+ wants traps that hinder)")
     s.add_argument("--false-patron", action="store_true", help="patron {motive, knows, intermediaries, betrayal_trigger, escape}")
     s.add_argument("--seed", type=int)
     s.set_defaults(fn=cmd_adventure)
@@ -11683,6 +12137,33 @@ def main(argv=None):
     s = sub.add_parser("war", help="war plan lint: cause, goals, stop; --peace weekly sue-for-peace check")
     s.add_argument("file"); s.add_argument("--peace", action="store_true"); s.add_argument("--weeks", type=int, default=8)
     s.add_argument("--seed", type=int); s.set_defaults(fn=cmd_war)
+    s = sub.add_parser("vp", help="victory points by duration; tally rolls into a named track (sf2e, ORC)")
+    s.add_argument("--duration", choices=list(VP_DURATION), required=True)
+    s.add_argument("--mode", choices=("accumulate", "diminish"), default="accumulate")
+    s.add_argument("--rolls", help="cs,s,f,cf"); s.add_argument("--end", type=int); s.add_argument("--name", default="points")
+    s.set_defaults(fn=cmd_vp)
+    s = sub.add_parser("influence", help="influence NPC card; --rolls influence:s,discover:cf (sf2e, ORC)")
+    s.add_argument("file"); s.add_argument("--rolls"); s.set_defaults(fn=cmd_influence)
+    s = sub.add_parser("research", help="research library: caps, entry check, clock; --rolls Loc:s (sf2e, ORC)")
+    s.add_argument("file"); s.add_argument("--rolls"); s.set_defaults(fn=cmd_research)
+    s = sub.add_parser("infiltration", help="awareness track (--round s,f,cf) or heist --prep ledger (sf2e, ORC)")
+    s.add_argument("file"); s.add_argument("--round", action="append"); s.add_argument("--prep", action="store_true")
+    s.set_defaults(fn=cmd_infiltration)
+    s = sub.add_parser("starship", help="cinematic starship scene card and scene XP (sf2e, ORC)")
+    s.add_argument("file"); s.add_argument("--party-level", type=int); s.set_defaults(fn=cmd_starship)
+    s = sub.add_parser("subsystem", help="spotlight: every PC has a listed skill; repeated checks")
+    s.add_argument("--party", required=True); s.add_argument("--skills", required=True); s.add_argument("--checks")
+    s.set_defaults(fn=cmd_subsystem)
+    s = sub.add_parser("defeat", help="a losing foe's response by motive and mercy reputation")
+    s.add_argument("--motive", choices=list(DEFEAT_W), required=True)
+    s.add_argument("--mercy-rep", choices=list(MERCY_SHIFT), default="mid"); s.add_argument("--seed", type=int)
+    s.set_defaults(fn=cmd_defeat)
+    s = sub.add_parser("foeprep", help="foe card: weaknesses with shields, strengths with uses, reasons")
+    s.add_argument("file"); s.set_defaults(fn=cmd_foeprep)
+    s = sub.add_parser("threats", help="two independent threat sources and a partial-failure outcome")
+    s.add_argument("file"); s.set_defaults(fn=cmd_threats)
+    s = sub.add_parser("worldhop", help="visited world rated against home: time, magic, technology, ecology, quirk")
+    s.add_argument("file"); s.set_defaults(fn=cmd_worldhop)
     s = sub.add_parser("licence", help="notices for the bundled tables")
     s.set_defaults(fn=lambda a: print(LICENCE))
     a = p.parse_args(argv)
