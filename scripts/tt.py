@@ -4217,6 +4217,8 @@ def piece_errors(rooms):
 
 def cmd_objective(a):
     """Boss gates over a rooms JSON: --gate FLAG:N needs N rooms with flags: [FLAG]; --kill-list a,b,c any order."""
+    if a.fallback:
+        return objective_fallback(a)
     rooms = load_list(a.file, "rooms")
     by = {r.get("name", "?"): r for r in rooms}
     start = entry_rooms(rooms)[0]
@@ -11255,6 +11257,360 @@ def prep_secret(a):
     report(errs, warns, f"secret-check card: {len(pcs)} PC(s)")
 
 
+APPROACH_ORDER = {
+    "world": ("world", "history", "society", "site", "character", "situation"),
+    "history": ("history", "world", "society", "site", "situation", "character"),
+    "society": ("society", "history", "site", "world", "character", "situation"),
+    "site": ("site", "situation", "character", "society", "history", "world"),
+    "character": ("character", "situation", "site", "society", "history", "world"),
+    "situation": ("situation", "character", "site", "society", "history", "world"),
+}
+APPROACH_SKIP = {"world": (), "history": (), "society": ("world",), "site": ("world", "history"),
+                 "character": ("world", "history"), "situation": ("world", "history")}
+APPROACH_DO = {"world": "shape, climate, peoples on the map", "history": "three eras and the scar each left",
+               "society": "who rules, who serves, what they fear", "site": "the place play starts and why it matters",
+               "character": "the people the PCs meet first", "situation": "the trouble on the table today"}
+
+
+def cmd_approach(a):
+    """Build order of worldbuilding steps by starting point: top-down from world, or zoom out from the table."""
+    order = APPROACH_ORDER[a.start]
+    style = "top-down" if a.start in ("world", "history") else "zoom-out"
+    print(f"start: {a.start} ({style})")
+    for i, s in enumerate(order, 1):
+        tag = " (can skip until play needs it)" if s in APPROACH_SKIP[a.start] else ""
+        print(f"{i}. {s}: {APPROACH_DO[s]}{tag}")
+
+
+CLASH_THEMES = {
+    "land": ("a sea that froze in one night", "islands that drift with the seasons", "a desert of glass",
+             "mountains that walk a mile a century", "a forest with no daylight under it"),
+    "sky": ("two suns that never set together", "a moon close enough to climb", "stars that go out one by one",
+            "rain that falls upward on holy days"),
+    "magic": ("magic that ages the caster", "spells that need a stranger's consent", "magic that is mined like ore",
+              "every spell leaves a ghost"),
+    "people": ("the dead keep their votes", "every adult serves one year as a soldier", "names are bought and sold",
+               "two peoples share one body each"),
+    "history": ("an empire fell yesterday", "the gods lost a war", "a plague of forgetting",
+                "a sealed century nobody records"),
+    "power": ("the guilds outrank the crown", "dragons hold the banks", "priests are elected by lot",
+              "the strongest city floats and can leave"),
+}
+
+
+def premise_clash(a):
+    import random
+    if not 2 <= a.clash <= 3:
+        die("--clash takes 2 or 3")
+    rng = random.Random(a.seed)
+    themes = rng.sample(sorted(CLASH_THEMES), a.clash)
+    picks = [(t, rng.choice(CLASH_THEMES[t])) for t in themes]
+    for t, h in picks:
+        print(f"{t}: {h}")
+    print("mix: " + " and ".join(h for _, h in picks) + "; what does each change about the other?")
+
+
+PANTHEON_REL = ("one pantheon, no rivals", "two pantheons at war", "an old pantheon overthrown by a new one",
+                "local gods under one distant high god", "pantheons that trade worshippers like coin")
+PANTHEON_THEME = ("a family with a feud", "a court with ranks", "the seasons of the year", "the elements",
+                  "the stages of a life", "the trades of a city")
+PANTHEON_INVOLVE = ("aloof: never answers", "distant: signs and omens", "watchful: sends servants",
+                    "active: walks the world in disguise", "meddlesome: takes sides in every quarrel")
+PANTHEON_PORT = ("war", "harvest", "sea", "death", "trade", "secrets", "the hearth", "storms", "the hunt",
+                 "craft", "the moon", "oaths", "travel", "healing", "fire", "dreams")
+PANTHEON_ALIGN = ("lawful good", "neutral good", "chaotic good", "lawful neutral", "neutral",
+                  "chaotic neutral", "lawful evil", "neutral evil", "chaotic evil")
+PANTHEON_MYTH = ("the world was a gift stolen from a sleeping giant", "the gods argued and the world is the scar",
+                 "the first mortal dreamed the gods", "the world hatched and the shell is the sky",
+                 "a god died and the world grew from the body")
+
+
+def cmd_pantheon(a):
+    """Seeded pantheon: relation, theme, involvement, deities as portfolio and alignment, a creation prompt."""
+    import random
+    if not 1 <= a.deities <= len(PANTHEON_PORT):
+        die(f"--deities takes 1 to {len(PANTHEON_PORT)}")
+    rng = random.Random(a.seed)
+    print(f"relation: {rng.choice(PANTHEON_REL)}")
+    print(f"theme: {rng.choice(PANTHEON_THEME)}")
+    print(f"involvement: {rng.choice(PANTHEON_INVOLVE)}")
+    for i, p in enumerate(rng.sample(PANTHEON_PORT, a.deities), 1):
+        print(f"deity {i}: {p}, {rng.choice(PANTHEON_ALIGN)}")
+    print(f"creation: {rng.choice(PANTHEON_MYTH)}; who tells it differently?")
+
+
+SURVEY_FINDS = ("nothing of note", "fresh water", "metal ore", "fuel deposit", "ruins", "dangerous fauna",
+                "fertile soil", "unstable ground")
+SURVEY_ERR = {"fast": 30, "normal": 10, "careful": 0}
+
+
+def cmd_survey(a):
+    """Seeded survey of a hex: the GM truth, then a player report; faster care risks a wrong reading."""
+    import random
+    rng = random.Random(f"{a.seed}:{a.hex}")
+    truth = rng.choice(SURVEY_FINDS)
+    err = SURVEY_ERR[a.care] // max(1, a.repeat)
+    rep = truth
+    roll = random.Random(f"{a.seed}:{a.hex}:{a.care}:{a.repeat}").randint(1, 100)
+    if roll <= err:
+        rep = "nothing of note" if truth != "nothing of note" else rng.choice(SURVEY_FINDS[1:])
+    kind = "correct" if rep == truth else ("false negative" if rep == "nothing of note" else "false positive")
+    print(f"GM file: hex {a.hex} truth: {truth}; d100 {roll} vs error {err}% -> {kind}")
+    print(f"player report: hex {a.hex}: {rep} (reported as certain)")
+
+
+COLONY_SECTORS = ("farming", "industry", "science", "security")
+COLONY_UNREST = ((1, "grumbling", "-1 output in one sector"), (2, "slowdown", "-1 output in two sectors"),
+                 (3, "strike", "one sector produces nothing"), (4, "riot", "two sectors produce nothing"),
+                 (5, "assassination attempt", "a leader is targeted; every sector -1"),
+                 (6, "coup", "the colony government falls; no output this month"))
+COLONY_EVENTS = ("quiet month", "supply drop arrives", "equipment failure", "storm season", "new births",
+                 "native contact", "disease scare", "lucky find")
+
+
+def colony_output(unrest, i, out):
+    if unrest >= 6 or (unrest == 3 and i < 1) or (unrest == 4 and i < 2):
+        return 0
+    if unrest == 5 or (unrest in (1, 2) and i < unrest):
+        return max(0, out - 1)
+    return out
+
+
+def cmd_colony(a):
+    """Colony turn FILE {month, food, shelter, goods, sectors:{name: output}, unrest}; or --unrest the ladder."""
+    import random
+    if a.unrest is not None and not a.turn:
+        for lvl, name, eff in COLONY_UNREST:
+            print(f"{lvl}. {name}: {eff}" + (" <- now" if lvl == a.unrest else ""))
+        return
+    if not a.turn:
+        die("give --turn FILE or --unrest [LEVEL]")
+    d = load_json(a.turn)
+    rng = random.Random(a.seed)
+    mods = {k: (1 if int(d.get(k, 0)) > 0 else -1) for k in ("food", "shelter", "goods")}
+    r = rng.randint(1, 6) + sum(mods.values())
+    unrest = max(0, min(6, int(d.get("unrest", 0)) + (1 if r <= 2 else -1 if r >= 6 else 0)))
+    print(f"month {d.get('month', 1)}: event: {rng.choice(COLONY_EVENTS)}")
+    print(f"politics: d6 + food {mods['food']:+d} shelter {mods['shelter']:+d} goods {mods['goods']:+d}"
+          f" = {r}; unrest {unrest}")
+    sectors = d.get("sectors") or {s: 1 for s in COLONY_SECTORS}
+    for i, (s, w) in enumerate(sectors.items()):
+        print(f"{s}: output {colony_output(unrest, i, int(w))}")
+    print(f"goods wear: {d.get('goods', 0)} -> {max(0, int(d.get('goods', 0)) - 1)}")
+    if unrest:
+        _, name, eff = COLONY_UNREST[unrest - 1]
+        print(f"unrest: {name} ({eff})")
+
+
+UPLIFT_ROLES = ("leader", "scout", "medic", "engineer", "speaker")
+UPLIFT_SITES = ("river village", "hill fort", "trade camp", "temple ruin", "coastal town", "mine")
+UPLIFT_TROUBLE = ("a chief who wants weapons", "a sickness the team brought", "a rival team's bribes",
+                  "a prophet who calls them demons", "a feud between clans", "a broken promise from last season")
+
+
+def cmd_uplift(a):
+    """Field teams of five roles at separate sites plus an on-call base team; --tour for high-level PCs."""
+    import random
+    if not 1 <= a.teams <= len(UPLIFT_SITES):
+        die(f"--teams takes 1 to {len(UPLIFT_SITES)}")
+    rng = random.Random(a.seed)
+    for i, s in enumerate(rng.sample(UPLIFT_SITES, a.teams), 1):
+        print(f"team {i} at {s}: {', '.join(UPLIFT_ROLES)}; trouble: {rng.choice(UPLIFT_TROUBLE)}")
+    print("base team: on call, reaches any site in a day")
+    if a.tour:
+        print("tour: the PCs visit each site in turn and settle its trouble in one session apiece")
+
+
+LOOT_TIERS = (5000, 1000, 250, 50, 10)
+
+
+def loot_compose(a):
+    budget = a.compose
+    if a.magic_first:
+        prices = [int(x) for x in a.magic_first.split(",")]
+        for i, p in enumerate(prices, 1):
+            print(f"magic item {i}: {p} gp")
+        budget -= sum(prices)
+        if budget < 0:
+            die(f"magic items cost {sum(prices)} gp, over the {a.compose} gp budget")
+    tol = (a.tolerance if a.tolerance is not None else (20 if a.magic_first else 10)) / 100
+    few, rest = [], budget
+    for t in LOOT_TIERS:
+        n, rest = divmod(rest, t)
+        if n:
+            few.append(f"{n} x {t} gp")
+    print(f"budget left: {budget} gp, tolerance {tol:.0%} ({int(budget * (1 - tol))}-{int(budget * (1 + tol))} gp)")
+    print("fewest rolls: " + (", ".join(few) or "none") + (f", {rest} gp loose coin" if rest else ""))
+    small = [t for t in LOOT_TIERS if t <= max(10, budget // 8)]
+    t = small[0] if small else 10
+    n, rest = divmod(budget, t)
+    print(f"many small rolls: {n} x {t} gp" + (f", {rest} gp loose coin" if rest else ""))
+
+
+def loot_items(path):
+    d = load_json(path)
+    return d.get("items", []) if isinstance(d, dict) else d
+
+
+def loot_lint(a):
+    items = loot_items(a.file)
+    errs, warns, total, last = [], [], 0, -1
+    for it in items:
+        n = it.get("name", "?")
+        h = int(it.get("hidden", 0))
+        if h < last:
+            warns.append(f"{n}: hidden {h} after a more hidden entry; order obvious to hidden")
+        last = max(last, h)
+        if not it.get("read_aloud"):
+            errs.append(f"{n}: no read_aloud text")
+        if "value" not in it:
+            errs.append(f"{n}: no value (GM-only)")
+        else:
+            total += int(it["value"])
+            if str(it["value"]) in str(it.get("read_aloud", "")).split():
+                warns.append(f"{n}: read_aloud gives away the value; keep GM fields apart")
+        if it.get("magic") and not it.get("identify"):
+            warns.append(f"{n}: magic with no identify clue")
+    print(f"total: {total} gp over {len(items)} entries")
+    report(errs, warns, "hoard")
+
+
+LOOT_FIT = {"lair": ("soiled and needs cleaning", "displayed as a trophy", "worn by the leader",
+                     "wielded by the foes", "given away to an ally", "hidden in bedding", "broken for parts")}
+
+
+def loot_fit(a):
+    import random
+    rng = random.Random(a.seed)
+    for it in loot_items(a.file):
+        st = rng.choice(LOOT_FIT[a.fit])
+        line = f"{it.get('name', '?')}: {st}"
+        if st.startswith(("given away", "broken")) and "value" in it:
+            line += f"; or swap for {it['value']} gp in coin instead of deleting it"
+        print(line)
+
+
+def cmd_loot_router(a):
+    if a.compose is not None:
+        return loot_compose(a)
+    if a.magic_first:
+        die("--magic-first needs --compose GP")
+    if a.lint or a.fit:
+        if not a.file:
+            die("give a hoard FILE")
+        return loot_lint(a) if a.lint else loot_fit(a)
+    if not a.file:
+        die("give a loot FILE")
+    return cmd_loot(a)
+
+
+HOOK_OWNER = ("a dead knight's family", "a temple that lent it out", "a thief guild that lost it",
+              "a noble who claims it was stolen", "a scholar who has been tracing it", "a ghost that wants it back")
+HOOK_TURN = ("someone accuses the PCs of the theft", "a reward is posted for its return",
+             "a crest on it opens a door elsewhere", "its rightful heir is a child in danger",
+             "a buyer offers far too much for it")
+
+
+def hooks_from_loot(a):
+    import random
+    rng = random.Random(a.seed)
+    notable = [i for i in loot_items(a.from_loot)
+               if i.get("notable") or i.get("magic") or int(i.get("value", 0)) >= a.min_value]
+    for it in notable:
+        print(f"{it.get('name', '?')}: former owner {rng.choice(HOOK_OWNER)}; {rng.choice(HOOK_TURN)}")
+    if not notable:
+        print(f"no notable items (notable, magic, or value >= {a.min_value})")
+
+
+def cmd_hooks_router(a):
+    if a.from_loot:
+        return hooks_from_loot(a)
+    if not a.deck:
+        die("give a hook deck FILE or --from-loot FILE")
+    return cmd_hooks(a)
+
+
+def cmd_premise_router(a):
+    if a.clash:
+        return premise_clash(a)
+    if not a.card:
+        die("give a premise card or --clash N")
+    return cmd_premise(a)
+
+
+DECK_TIERS = 3
+DECK_NAMES = (("location", ("hall", "crypt", "cave", "shrine", "well", "vault")),
+              ("occupant", ("rats", "guard", "ghoul", "ogre", "cultists", "nobody")),
+              ("treasure", ("coins", "gem", "scroll", "blade", "trap", "nothing")))
+
+
+def deckcrawl_decks(rng):
+    decks = {}
+    for kind, names in DECK_NAMES:
+        cards = [{"tier": t, "name": f"{n} {t}", "trap": n in ("trap", "ghoul") and t == 3}
+                 for t in range(1, DECK_TIERS + 1) for n in names]
+        rng.shuffle(cards)
+        decks[kind] = cards
+    return decks
+
+
+def deck_draw(deck, tier, match):
+    """Match-or-retry: up to two draws for the tier, the third draw is forced."""
+    if not deck:
+        return None, 0
+    if not match:
+        return deck.pop(0), 1
+    for n in (1, 2):
+        c = deck.pop(0)
+        if c["tier"] == tier or not deck:
+            return c, n
+        deck.append(c)
+    return deck.pop(0), 3
+
+
+def cmd_deckcrawl(a):
+    """GM-less crawl from location, occupant and treasure decks; --stack plan.json pre-orders them."""
+    import random
+    if a.stack:
+        plan = load_json(a.stack)
+        print("stacked decks: reveal order")
+        for k, _ in DECK_NAMES:
+            cs = [c if isinstance(c, str) else c.get("name", "?") for c in plan.get(k, [])]
+            print(f"{k}: " + (", ".join(f"{i}. {c}" for i, c in enumerate(cs, 1)) or "empty"))
+        return
+    rng = random.Random(a.seed)
+    decks = deckcrawl_decks(rng)
+    for room in range(1, a.rooms + 1):
+        tier = min(DECK_TIERS, 1 + (room - 1) * DECK_TIERS // a.rooms)
+        loc, n = deck_draw(decks["location"], tier, True)
+        if loc is None:
+            break
+        marked = room % 3 == 0
+        occ, _ = deck_draw(decks["occupant"], tier, marked)
+        if marked and occ and occ["name"].startswith("nobody"):
+            occ, _ = deck_draw(decks["occupant"], tier, True)
+        tre, _ = deck_draw(decks["treasure"], tier, False)
+        traps = [c["name"] for c in (occ, tre) if c and c.get("trap")]
+        print(f"room {room} door tier {tier}: {loc['name']} (draw {n}{' forced' if n == 3 else ''})"
+              + (" [marked]" if marked else "") + f"; {occ['name'] if occ else '-'}; {tre['name'] if tre else '-'}"
+              + (f"; TRAP {', '.join(traps)}" if traps else ""))
+    print("flight: draw a location matching any exit's tier to escape")
+
+
+def objective_fallback(a):
+    d = load_json(a.file)
+    goals = d.get("goals") or ([d["goal"]] if d.get("goal") else [])
+    errs, warns = [], []
+    if not goals:
+        errs.append("no goals")
+    elif len(goals) == 1:
+        warns.append("single goal: if it is lost the mission fails; add parts so one loss still lets it succeed")
+    need = int(d.get("need", len(goals)))
+    if len(goals) > 1 and need >= len(goals):
+        warns.append(f"need {need} of {len(goals)}: every part is required, so there is still no fallback")
+    report(errs, warns, f"{len(goals)} goals, need {need}")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="tt.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -11430,7 +11786,9 @@ def main(argv=None):
     s.add_argument("--epic", action="store_true", help="epic PCs: borrowed identity, observer or controller jobs, goals, judge")
     s.set_defaults(fn=cmd_campaign)
     s = sub.add_parser("hooks", help="check a city hook deck")
-    s.add_argument("deck"); s.set_defaults(fn=cmd_hooks)
+    s.add_argument("deck", nargs="?"); s.add_argument("--from-loot", help="hoard JSON: provenance prompts per notable item")
+    s.add_argument("--min-value", type=int, default=100, help="--from-loot: items worth this much are notable")
+    s.add_argument("--seed", type=int); s.set_defaults(fn=cmd_hooks_router)
     s = sub.add_parser("tavern", help="check a tavern or inn card")
     s.add_argument("card"); s.set_defaults(fn=cmd_tavern)
     s = sub.add_parser("venues", help="taverns, restaurants and inns for a population")
@@ -11450,7 +11808,13 @@ def main(argv=None):
     s.add_argument("levels", type=int, nargs="+"); s.add_argument("--target-level", type=int, required=True)
     s.add_argument("--target-size", type=int, default=5); s.set_defaults(fn=cmd_strength)
     s = sub.add_parser("loot", help="split gold and award permanent items")
-    s.add_argument("file"); s.add_argument("--seed", type=int); s.set_defaults(fn=cmd_loot)
+    s.add_argument("file", nargs="?"); s.add_argument("--seed", type=int)
+    s.add_argument("--compose", type=int, help="split a GP hoard budget into value-tier bundles")
+    s.add_argument("--magic-first", help="--compose: magic item prices a,b priced first, coin fills the rest")
+    s.add_argument("--tolerance", type=int, help="--compose: percent band (10, or 20 with magic)")
+    s.add_argument("--lint", action="store_true", help="hoard FILE: read_aloud, GM value, identify clue, order")
+    s.add_argument("--fit", choices=sorted(LOOT_FIT), help="hoard FILE: a state or placement per item")
+    s.set_defaults(fn=cmd_loot_router)
     s = sub.add_parser("reaction", help="roll an improvised NPC's first reaction")
     s.add_argument("--mod", type=int, action="append")
     s.add_argument("--approach", choices=["friendly", "neutral", "hostile"], default="neutral")
@@ -11467,7 +11831,25 @@ def main(argv=None):
     s.add_argument("--witnesses", type=int, default=0); s.add_argument("--by", type=int, default=1); s.add_argument("--why")
     s.set_defaults(fn=cmd_heat)
     s = sub.add_parser("premise", help="check an adventure premise card")
-    s.add_argument("card"); s.set_defaults(fn=cmd_premise)
+    s.add_argument("card", nargs="?"); s.add_argument("--clash", type=int, help="roll 2 or 3 world hooks from different themes")
+    s.add_argument("--seed", type=int); s.set_defaults(fn=cmd_premise_router)
+    s = sub.add_parser("approach", help="worldbuilding build order for a starting point")
+    s.add_argument("--start", choices=sorted(APPROACH_ORDER), required=True); s.set_defaults(fn=cmd_approach)
+    s = sub.add_parser("pantheon", help="seeded pantheon: relation, theme, involvement, deities, creation prompt")
+    s.add_argument("--seed", type=int); s.add_argument("--deities", type=int, default=6); s.set_defaults(fn=cmd_pantheon)
+    s = sub.add_parser("survey", help="seeded hex survey: GM truth and a player report that may be wrong")
+    s.add_argument("--hex", required=True); s.add_argument("--care", choices=sorted(SURVEY_ERR), default="normal")
+    s.add_argument("--repeat", type=int, default=1, help="surveys of the hex so far; repeats cut the error")
+    s.add_argument("--seed", type=int); s.set_defaults(fn=cmd_survey)
+    s = sub.add_parser("colony", help="monthly colony turn by sectors, or the unrest ladder")
+    s.add_argument("--turn", help="colony JSON"); s.add_argument("--unrest", type=int, nargs="?", const=0)
+    s.add_argument("--seed", type=int); s.set_defaults(fn=cmd_colony)
+    s = sub.add_parser("uplift", help="field teams at separate sites plus a base team")
+    s.add_argument("--teams", type=int, required=True); s.add_argument("--tour", action="store_true")
+    s.add_argument("--seed", type=int); s.set_defaults(fn=cmd_uplift)
+    s = sub.add_parser("deckcrawl", help="GM-less crawl from location, occupant and treasure decks")
+    s.add_argument("--seed", type=int); s.add_argument("--rooms", type=int, default=6)
+    s.add_argument("--stack", help="plan JSON {location, occupant, treasure}: pre-ordered decks"); s.set_defaults(fn=cmd_deckcrawl)
     s = sub.add_parser("wander", help="random-encounter clock and resolution steps")
     s.add_argument("--every", type=float, default=60, help="minutes between checks")
     s.add_argument("--chance", type=int, default=6, help="1 in N per check")
@@ -11919,6 +12301,7 @@ def main(argv=None):
     s.add_argument("--kill-list", help="a,b,c foes to kill in any order; reveal on the last")
     s.add_argument("--hold-rounds", type=int, help="the party must hold for N rounds")
     s.add_argument("--wipe-counts", action="store_true", help="--hold-rounds: a fall in the last round still counts")
+    s.add_argument("--fallback", action="store_true", help="quest JSON {goals, need}: warn on a single goal")
     s.set_defaults(fn=cmd_objective)
     s = sub.add_parser("burst", help="party round-one expected damage against one target")
     s.add_argument("file"); s.set_defaults(fn=cmd_burst)
