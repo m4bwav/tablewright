@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.0 (2026-11-28)
+- `approach --start world|history|society|site|character|situation`, `premise --clash 2|3`, `pantheon [--deities N]`: new commands and a flag; build order with skippable steps, mixed world hooks, a seeded pantheon. Ideas inspired by the World Builder's Guidebook; lists ours.
+- `survey --hex H --care fast|normal|careful [--repeat N]`, `colony --turn FILE` and `colony --unrest [LEVEL]`, `uplift --teams N [--tour]`: new commands; a GM truth with a possibly wrong player report, a monthly sector turn with an unrest ladder, field teams per site. Ideas inspired by the World Tamer's Handbook; numbers ours.
+- `loot --compose GP [--magic-first a,b] [--tolerance P]`, `loot FILE --lint`, `loot FILE --fit lair`, `hooks --from-loot FILE`: hoard budget bundles, hoard entry lint, lair states with a coin swap, provenance hooks. Ideas inspired by The Mother of All Treasure Tables; tiers and lists ours.
+- `deckcrawl --seed N [--rooms N]`, `deckcrawl --stack plan.json`, `objective FILE --fallback`: a GM-less match-or-retry crawl over three tiered decks, pre-stacked decks, a single-goal warning. Ideas inspired by the Cardmaster Adventure Design Deck.
+- Inputs in `references/worlds-loot.md`. 4 new tests.
+
 ## 0.44.0 (2026-11-28)
 - `vp --duration quick|long|session|sideline|forefront [--mode accumulate|diminish] [--rolls ...]`: a new command; end point and thresholds by duration, then a degree-of-success tally on a named track. Numbers from Starfinder 2e GM Core, Paizo, ORC License.
 - `influence FILE [--rolls ...]`: a new command; lints an influence NPC card and runs Influence and Discover rounds, a crit-failed Discover flagged as false info. From Starfinder 2e GM Core (ORC).
