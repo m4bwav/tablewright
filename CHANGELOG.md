@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.44.0 (2026-11-28)
+- `vp --duration quick|long|session|sideline|forefront [--mode accumulate|diminish] [--rolls ...]`: a new command; end point and thresholds by duration, then a degree-of-success tally on a named track. Numbers from Starfinder 2e GM Core, Paizo, ORC License.
+- `influence FILE [--rolls ...]`: a new command; lints an influence NPC card and runs Influence and Discover rounds, a crit-failed Discover flagged as false info. From Starfinder 2e GM Core (ORC).
+- `research FILE [--rolls ...]`: a new command; location caps against the top threshold, a low-DC way in, backstory in low tiers, a clock or rival; tracks RP and timed events. From Starfinder 2e GM Core (ORC).
+- `infiltration FILE [--round ...] [--prep]`: a new command; awareness track (DC bump or complication every 5, failure at twice the points needed) and a heist prep ledger with secretly dud or poisoned edge. From Starfinder 2e GM Core (ORC); the edge-to-threshold scaling is ours.
+- `starship FILE`: a new command; cinematic starship scene card and scene XP by level offset. From Starfinder 2e GM Core (ORC).
+- `subsystem --party P --skills ...`: a new command; every PC has a listed skill, back-to-back repeat checks warn. Idea inspired by Starfinder 2e GM Core.
+- `defeat --motive ... [--mercy-rep ...]`, `foeprep FILE`, `threats FILE`, `worldhop FILE`: new commands; `adventure --kinds [--level N]` and `villain --proxies`. Ideas inspired by DM's Option: High-Level Campaigns; weights and words ours.
+- `fightcard --template`, `rooms --showcase`, `site --signs`, `npcs --cast [--roll N]`, `prep --secret`: dungeon checks. Ideas inspired by Dungeonscape; tables and words ours.
+- Command inputs in `references/subsystems.md`. 19 new tests.
+
 ## 0.43.0 (2026-11-27)
 - `adventure --false-patron`: lints a patron secretly behind the problem: real motive, what they know, a betrayal trigger and an escape route (errors), go-betweens and a tell (warnings). Idea inspired by Greyhawk Adventures.
 - `site --bluffs N [--guardian G]`: N layered deterrents, all fake but one real guard hidden among them, then a guardian layer that breaks after a third of it falls. Idea inspired by Greyhawk Adventures.
