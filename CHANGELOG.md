@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.46.0 (2026-11-28)
+- `rumors --pacts N`: unconfirmed alliance and pact rumours between factions as hooks. Idea inspired by the Guide to the World of Greyhawk; lists ours.
+- `calendar --reckonings`: older calendar reckonings with offsets and a dated clue that needs converting. Idea inspired by the Guide to the World of Greyhawk.
+- `talk --address`: a forms-of-address ladder by rank; too low costs rapport, too high reads as flattery. Idea inspired by the Guide to the World of Greyhawk.
+- `citychange --festival`, `citychange --yearly`: festival cards and a yearly regional event draw. Ideas inspired by JG157 and the World Builder's Guidebook.
+- `upkeep --tithe`: a yearly tithe convoy as an escort job card. Idea inspired by the World Builder's Guidebook.
+- `item --look`: an unknown item's look, limit and use hint. Idea inspired by DM's Option: High-Level Campaigns.
+- `lore --seeds saga|myth`: heroic saga or divine myth quest seeds. Idea inspired by the World Tamer's Handbook.
+- `twist --briefing`: the mission briefing is wrong. Idea inspired by Starfinder 2e GM Core.
+- `settlement --law [--power --code-age --enforce --honest --blind 0-4] [--outlawry]`, `riot`, `spree`: justice fairness with carry and spell levels, riots as component mobs, crime sprees with root cause and patch. Ideas inspired by Cityscape (3.5e); axes, numbers and words ours.
+- Already present, skipped: sandbox starting-kit lint (0.41.0), `contest --preset joust|archery`. 3 new tests.
+
 ## 0.45.0 (2026-11-28)
 - `approach --start world|history|society|site|character|situation`, `premise --clash 2|3`, `pantheon [--deities N]`: new commands and a flag; build order with skippable steps, mixed world hooks, a seeded pantheon. Ideas inspired by the World Builder's Guidebook; lists ours.
 - `survey --hex H --care fast|normal|careful [--repeat N]`, `colony --turn FILE` and `colony --unrest [LEVEL]`, `uplift --teams N [--tour]`: new commands; a GM truth with a possibly wrong player report, a monthly sector turn with an unrest ladder, field teams per site. Ideas inspired by the World Tamer's Handbook; numbers ours.

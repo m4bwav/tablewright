@@ -1634,6 +1634,10 @@ def cmd_villain(a):
 
 def cmd_twist(a):
     """Twists (JSON list of {text, axis, sign, removes, workaround}): axis spread, a positive one, workarounds."""
+    if a.briefing:
+        return twist_briefing(a)
+    if not a.twists:
+        die("twist FILE, or --briefing")
     if a.prophecy:
         return twist_prophecy(a)
     tw = json.loads(Path(a.twists).read_text(encoding="utf-8"))
@@ -2170,6 +2174,10 @@ def cmd_table(a):
 
 def cmd_item(a):
     """Check magic items (JSON list) for a drawback at least as strong as the boon."""
+    if a.look:
+        return item_look(a)
+    if not a.items:
+        die("item FILE, or --look")
     items = json.loads(Path(a.items).read_text(encoding="utf-8"))
     errs, warns = [], []
     for it in items if isinstance(items, list) else [items]:
@@ -2902,6 +2910,8 @@ def cmd_travel(a):
 # 0.11.0 and up: calendar, hirelings, districts, chases. Numbers and wording are ours.
 def cmd_calendar(a):
     """World-day ledger JSON {"groups": {name: [{"day": N, "event": "..."}]}}: flags split groups that drift apart."""
+    if getattr(a, "reckonings", False):
+        return calendar_reckonings(a)
     if a.holidays:
         return calendar_holidays(a)
     if not a.file:
@@ -3720,6 +3730,10 @@ SETTLE_FUNCTIONS = {"trade hub": ("lodging", "stables", "smith"), "port": ("dock
 
 
 def cmd_settlement(a):
+    if a.law:
+        return settlement_law(a)
+    if not a.card:
+        die("settlement CARD, or --law")
     c = json.loads(Path(a.card).read_text(encoding="utf-8"))
     if a.purchase_limit:
         settlement_purchase(c, a.purchase_base)
@@ -4817,6 +4831,10 @@ def cmd_siege(a):
 
 def cmd_upkeep(a):
     """Weekly campaign tick: income minus supply and wages, treasury per week; fails a week that goes negative."""
+    if a.tithe:
+        return upkeep_tithe(a)
+    if not a.file:
+        die("upkeep FILE, or --tithe")
     d = load_json(a.file)
     cost, errs = supply_cost(d)
     cost += d.get("wages", 0)
@@ -5421,6 +5439,8 @@ TALK_KINDS = {"trade": "something for something", "bribe": "a gift that buys the
 
 def cmd_talk(a):
     """Petitions: who asks whom for what, the opening leverage, fallbacks and a bottom line."""
+    if getattr(a, "address", False):
+        return talk_address(a)
     if getattr(a, "rapport", False):
         return talk_rapport(a)
     if a.list:
@@ -5801,6 +5821,8 @@ def cmd_doomtrack(a):
 
 def cmd_rumors(a):
     """Rumour or lead list JSON: each lead has a skill, a dc, what it reveals and where it points; mixed skills and DCs."""
+    if getattr(a, "pacts", None):
+        return rumor_pacts(a)
     if a.calendar:
         return rumor_calendar(a)
     if a.retold:
@@ -6029,6 +6051,10 @@ def cmd_casefile(a):
 
 def cmd_lore(a):
     """Knowledge-check ladder JSON: 3 to 5 tiers, DCs rising by 5, one tier that turns the lower ones around."""
+    if a.seeds:
+        return lore_seeds(a)
+    if not a.file:
+        die("lore FILE, or --seeds saga|myth")
     d = load_json(a.file)
     tiers = d.get("tiers") if isinstance(d, dict) else d
     errs, warns = [], []
@@ -7049,6 +7075,10 @@ def cmd_tax(a):
 
 def cmd_citychange(a):
     """City change deck JSON list of clocks {name, trigger, segments, filled, active, event}: check, draw, advance."""
+    if a.festival or a.yearly:
+        return citychange_extra(a)
+    if not a.deck:
+        die("citychange ACTION DECK, or --festival / --yearly")
     f = Path(a.deck)
     d = load_json(f)
     cards = d.get("cards", []) if isinstance(d, dict) else d
@@ -11611,6 +11641,194 @@ def objective_fallback(a):
     report(errs, warns, f"{len(goals)} goals, need {need}")
 
 
+# 0.46.0: Guide to the World of Greyhawk, JG157, World Builder's Guidebook, DM's Option: High-Level Campaigns,
+# World Tamer's Handbook, Starfinder 2e GM Core ideas. Lists, offsets and wording are ours.
+PACT_KINDS = ["a secret mutual defence pact", "a marriage alliance being arranged", "a trade pact that shuts out a rival",
+              "a non-aggression treaty with a hidden expiry", "a joint war plan against a third power",
+              "a bribe paid for neutrality", "a shared claim on a border fort", "a pact sealed by exchanged hostages"]
+PACT_FACTIONS = ["the river league", "the iron duchy", "the temple of dawn", "the free city council", "the horse clans",
+                 "the thieves' syndicate", "the wizard conclave", "the border barons", "the sea princes", "the old crown"]
+PACT_SOURCE = ["a drunk courier", "a forged-looking letter", "a herald's slip of the tongue", "a merchant's gossip",
+               "a captured spy", "a tavern singer's new verse"]
+
+
+def rumor_pacts(a):
+    import random
+    rng = random.Random(a.seed)
+    for i in range(1, a.pacts + 1):
+        x, y = rng.sample(PACT_FACTIONS, 2)
+        truth = "true" if rng.random() < 0.35 else "false or half true"
+        print(f"pact rumour {i}: {x} and {y}: {rng.choice(PACT_KINDS)} (heard from {rng.choice(PACT_SOURCE)}; "
+              f"unconfirmed; GM: {truth})")
+    print("hook: someone pays to confirm or disprove it before the next council")
+
+
+CAL_RECKONINGS = [("Imperial Reckoning", 0, "the current count, from the crowning of the first emperor"),
+                  ("Elder Count", 1430, "the elves' count, from the founding of the first forest court"),
+                  ("Migration Years", -511, "a refugee count, from the great crossing; kept in the hill shrines"),
+                  ("Temple Cycle", 3, "a priestly count that started three years late after a calendar quarrel")]
+
+
+def calendar_reckonings(a):
+    import random
+    rng = random.Random(a.seed)
+    print("older reckonings (subtract the offset to get the current count):")
+    for n, off, why in CAL_RECKONINGS:
+        print(f"  {n}: offset {off:+d}: {why}")
+    n, off, _ = rng.choice(CAL_RECKONINGS[1:])
+    y = rng.randint(200, 900)
+    print(f"clue: an old text dated year {y + off} {n} means year {y} now; a party that skips the conversion "
+          "looks in the wrong century")
+
+
+ADDRESS_LADDER = [("commoner", "goodman / goodwife"), ("guild master", "master"), ("knight", "sir / dame"),
+                  ("baron", "my lord / my lady"), ("count", "your lordship"), ("duke", "your grace"),
+                  ("monarch", "your majesty")]
+
+
+def talk_address(a):
+    print("forms of address, low to high:")
+    for i, (r, f) in enumerate(ADDRESS_LADDER):
+        print(f"  {i}. {r}: {f}")
+    print("one step too low: -1 rapport; two or more: -2 and the listener's standing is insulted (a grudge)")
+    print("one step too high: reads as flattery, no gain; two or more: suspicion (-1, they ask what you want)")
+
+
+CITY_FESTIVALS = ["harvest fair: prices down, pickpockets up", "saint's procession: streets closed, a relic on show",
+                  "masked night: anyone can be anyone, guards stretched", "founding day: the mayor speaks, rivals heckle",
+                  "river blessing: boats race, bets settled with knives", "lantern vigil: curfew lifted, the dead remembered"]
+YEARLY_EVENTS = ["a hard winter: food prices double until spring", "a plague in the next province: gates watched",
+                 "a succession quarrel: two heirs court the nobles", "a bumper harvest: grain floods the markets",
+                 "a border war flares: levies called up", "a comet seen: prophets in every square",
+                 "a great fire in a rival city: refugees arrive", "a new trade road opens: strangers and coin"]
+
+
+def citychange_extra(a):
+    import random
+    rng = random.Random(a.seed)
+    if a.festival:
+        print(f"festival card: {rng.choice(CITY_FESTIVALS)}")
+    if a.yearly:
+        print(f"yearly event: {rng.choice(YEARLY_EVENTS)} (shuffle the deck back each new year)")
+
+
+TITHE_ROUTES = ["the mountain pass (3 days, rockfall)", "the river road (2 days, toll bridge)",
+                "the forest track (4 days, outlaws)", "the coast road (3 days, smugglers)"]
+TITHE_CARGO = ["grain and wool", "silver plate", "sealed coin chests", "relics and candles", "wine and salt pork"]
+TITHE_THREAT = ["bandits who know the date", "a lord who claims the tithe is his", "a monster on the route",
+                "a guard bribed to vanish at night", "a rival temple's agents", "foul weather and a broken axle"]
+
+
+def upkeep_tithe(a):
+    import random
+    rng = random.Random(a.seed)
+    v = rng.choice([200, 500, 1000, 2500])
+    print(f"tithe convoy escort job: route {rng.choice(TITHE_ROUTES)}; cargo {rng.choice(TITHE_CARGO)} worth {v} gp; "
+          f"threat {rng.choice(TITHE_THREAT)}; pay {v // 10} gp")
+
+
+ITEM_LOOKS = ["a tarnished ring with a moving eye", "a bone flute that is warm", "a glass dagger with smoke inside",
+              "a book bound in scaled leather", "a plain iron key that hums", "a cloak that never gets wet"]
+ITEM_LIMITS = ["3 charges left, no way to recharge known", "cracked: breaks on a natural 1",
+               "works only at night", "the user forgets a recent memory each use", "draws spirits when used",
+               "half strength until its old owner's name is spoken"]
+ITEM_HINTS = ["it points north when a door is near", "it glows near one creature type", "a word is engraved, worn away",
+              "an old ballad describes it", "animals avoid it", "it chills near lies"]
+
+
+def item_look(a):
+    import random
+    rng = random.Random(a.seed)
+    print(f"look: {rng.choice(ITEM_LOOKS)}\nlimit: {rng.choice(ITEM_LIMITS)}\nhint: {rng.choice(ITEM_HINTS)}")
+
+
+LORE_SEEDS = {"saga": ["recover a hero's lost blade from the barrow where she fell",
+                       "hold the old bridge as the first king did, against a new horde",
+                       "find the ruined city a famous explorer mapped and never returned from",
+                       "settle a feud two clans trace back to a broken oath"],
+              "myth": ["a god's tear fell to earth; three faiths want it",
+                       "the sun rose late: a bargain with the dark is coming due",
+                       "a sleeping titan's dream leaks into a valley",
+                       "a forgotten god asks the party to be its first priests"]}
+
+
+def lore_seeds(a):
+    import random
+    rng = random.Random(a.seed)
+    stakes = "mortal deeds and real places" if a.seeds == "saga" else "gods and cosmic stakes"
+    print(f"{a.seeds} seed ({stakes}): {rng.choice(LORE_SEEDS[a.seeds])}")
+
+
+BRIEFING_WRONG = ["the 'empty' world is inhabited, and they were here first",
+                  "the ally who should meet you is now hostile", "the map is decades out of date",
+                  "the target is already gone; someone else took it", "the threat is far bigger than reported",
+                  "the client lied about who owns the site"]
+
+
+def twist_briefing(a):
+    import random
+    rng = random.Random(a.seed)
+    print(f"briefing twist: {rng.choice(BRIEFING_WRONG)}; plant one clue before it lands, and give a way to recover")
+
+
+# 0.46.0: Cityscape (3.5e) ideas; axes, numbers and wording ours.
+LAW_LEVELS = [("none", "anything goes; nobody asks"), ("lax", "only open threats draw notice"),
+              ("moderate", "a permit or a quiet word keeps you clear"), ("strict", "licence checked at gates; fines"),
+              ("harsh", "caught means jail and confiscation")]
+
+
+def settlement_law(a):
+    """Five 0-4 axes (higher = fairer): power spread, code age, enforcement, honest share, standing ignored."""
+    axes = {"power": a.power, "code": a.code_age, "enforce": a.enforce, "honest": a.honest, "blind": a.blind}
+    for k, v in axes.items():
+        if not 0 <= v <= 4:
+            die(f"--{k} wants 0-4")
+    fair = sum(axes.values()) * 5  # 0-100
+    chance = 30 + fair * 6 // 10
+    print(f"fairness {fair}/100 ({', '.join(f'{k} {v}' for k, v in axes.items())})")
+    print(f"unattended case goes to the deserving party: {chance}%")
+    if a.blind < 3:
+        print(f"high-standing party: +{(3 - a.blind) * 10}% where standing sways the court")
+    lvl = min(4, max(0, (a.enforce + (fair >= 50)) * 4 // 5))
+    for what, off in (("weapon carry", 0), ("spell use", 1)):
+        n, m = LAW_LEVELS[min(4, lvl + off)]
+        print(f"{what}: {n}: {m}")
+    if a.outlawry:
+        print("writ of outlawry: the watch will not protect the outlaw; bounty hunters may keep the outlaw's goods")
+
+
+def cmd_riot(a):
+    import random
+    rng = random.Random(a.seed)
+    n = a.mobs or (rng.randint(5, 8) if a.citywide else rng.randint(2, 4))
+    dc = 25 if a.boiling else 15
+    print(f"riot: {n} mobs; calm-down DC {dc} ({'already rioting' if a.boiling else 'before it boils over'}); "
+          "success disperses one mob, +1 per 10 over the DC")
+    if a.roll is not None:
+        gone = 0 if a.roll < dc else 1 + (a.roll - dc) // 10
+        print(f"roll {a.roll}: {min(gone, n)} mob(s) dispersed, {max(0, n - gone)} left")
+    if rng.random() < 0.3:
+        print("counter-demonstration: a rival crowd arrives; next round the clash adds one mob")
+    print(f"property damage: {n * rng.randint(50, 200)} gp a round; guard response in {rng.randint(2, 6)} rounds")
+
+
+SPREE_CAUSES = {"jailed boss": (False, "a deal: lighter cell, messages out", "the boss's rivals call it betrayal"),
+                "dead leader": (True, "back an heir quickly", "the heir owes the party, and others notice"),
+                "new tariff": (True, "a smuggler's amnesty", "lost tax; the council resents it"),
+                "poverty resentment": (False, "bread and work for a season", "costly, and it ends"),
+                "leaderless gang": (True, "let one lieutenant take over", "a new, stronger boss")}
+
+
+def cmd_spree(a):
+    import random
+    rng = random.Random(a.seed)
+    cause = a.cause or rng.choice(list(SPREE_CAUSES))
+    fix, patch, cost = SPREE_CAUSES[cause]
+    print(f"crime spree, root cause: {cause}; {'can be truly fixed' if fix else 'can only be patched'}")
+    print(f"patch: {patch}; cost: {cost}")
+    print("questions: who gains from the chaos? who would replace the cause? what does the watch already know?")
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="tt.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -11767,7 +11985,9 @@ def main(argv=None):
     s.add_argument("file"); s.add_argument("--party", help="party.json; every PC's player must confirm")
     s.set_defaults(fn=cmd_safety)
     s = sub.add_parser("item", help="check magic items pair each boon with a drawback")
-    s.add_argument("items"); s.set_defaults(fn=cmd_item)
+    s.add_argument("items", nargs="?"); s.set_defaults(fn=cmd_item)
+    s.add_argument("--look", action="store_true", help="roll an unknown item's look, limit and use hint")
+    s.add_argument("--seed", type=int)
     s = sub.add_parser("villain", help="check villain cards")
     s.add_argument("card"); s.add_argument("--escapes", action="store_true", help="warn when an escape method repeats")
     s.add_argument("--clues", help="clues JSON [{points_to, reveals}]: counts clues pointing at each villain")
@@ -11778,7 +11998,9 @@ def main(argv=None):
     s.add_argument("--key", action="store_true", help="key: the tool that beats the weakness, kept: outside the lair")
     s.set_defaults(fn=cmd_villain)
     s = sub.add_parser("twist", help="check a set of planned twists")
-    s.add_argument("twists"); s.add_argument("--prophecy", action="store_true", help="the file is prophecies: if/when, goal, symbols")
+    s.add_argument("--briefing", action="store_true", help="the mission briefing is wrong")
+    s.add_argument("--seed", type=int)
+    s.add_argument("twists", nargs="?"); s.add_argument("--prophecy", action="store_true", help="the file is prophecies: if/when, goal, symbols")
     s.set_defaults(fn=cmd_twist)
     s = sub.add_parser("campaign", help="check a campaign plan")
     s.add_argument("plan"); s.add_argument("--signs", type=int, default=3, help="foreshadowing signs wanted per climax")
@@ -11939,6 +12161,7 @@ def main(argv=None):
     s.add_argument("file"); s.set_defaults(fn=cmd_cascade)
     s = sub.add_parser("talk", help="check petitions: leverage, fallbacks, bottom line")
     s.add_argument("file", nargs="?"); s.add_argument("--list", action="store_true", help="print the leverage kinds")
+    s.add_argument("--address", action="store_true", help="forms of address by rank; too low or too high costs")
     s.add_argument("--rapport", action="store_true", help="four-step rapport ladder; maps to negotiate --start")
     s.add_argument("--acts", help="--rapport: acts done in order (coin,favour,promise,secret,risk,cost,stand)")
     s.set_defaults(fn=cmd_talk)
@@ -11950,6 +12173,7 @@ def main(argv=None):
     s = sub.add_parser("calendar", help="world-day ledger for split groups")
     s.add_argument("file", nargs="?"); s.add_argument("--drift", type=int, default=3, help="warn when groups are this many days apart")
     s.add_argument("--holidays", action="store_true", help="roll holidays by kind, about one every two months")
+    s.add_argument("--reckonings", action="store_true", help="older calendar reckonings with offsets; a dated clue")
     s.add_argument("--months", type=int, default=12); s.add_argument("--seed", type=int)
     s.set_defaults(fn=cmd_calendar)
     s = sub.add_parser("hirelings", help="hireling loyalty and loyalty checks")
@@ -12060,8 +12284,20 @@ def main(argv=None):
     s = sub.add_parser("hack", help="hacking difficulty from system and modifiers")
     s.add_argument("--system", choices=["own", "simple", "secure"], required=True)
     s.add_argument("--mods", nargs="*"); s.set_defaults(fn=cmd_hack)
+    s = sub.add_parser("riot", help="a riot as component mobs: calm-down, counter-demo, damage")
+    s.add_argument("--mobs", type=int); s.add_argument("--citywide", action="store_true")
+    s.add_argument("--boiling", action="store_true", help="already rioting: calming is hard")
+    s.add_argument("--roll", type=int, help="calm-down check result"); s.add_argument("--seed", type=int)
+    s.set_defaults(fn=cmd_riot)
+    s = sub.add_parser("spree", help="a crime spree: root cause, fix or patch, its cost, questions")
+    s.add_argument("--cause", choices=list(SPREE_CAUSES)); s.add_argument("--seed", type=int)
+    s.set_defaults(fn=cmd_spree)
     s = sub.add_parser("settlement", help="check a settlement card: band, civic kit, function")
-    s.add_argument("card"); s.set_defaults(fn=cmd_settlement)
+    s.add_argument("card", nargs="?"); s.set_defaults(fn=cmd_settlement)
+    s.add_argument("--law", action="store_true", help="justice fairness from five 0-4 axes, carry and spell levels")
+    for k in ("power", "code-age", "enforce", "honest", "blind"):
+        s.add_argument("--" + k, type=int, default=2, help="--law axis 0-4, higher is fairer")
+    s.add_argument("--outlawry", action="store_true", help="--law: add the writ of outlawry line")
     s.add_argument("--farmland", type=float, metavar="ACRES", help="can farmland plus food_imports feed the population")
     s.add_argument("--per-acre", type=float, default=FED_PER_ACRE, help="--farmland: people fed per acre (ours)")
     s.add_argument("--news", action="store_true", help="news channels and law officers by size; a city wants a crier and constable")
@@ -12163,7 +12399,9 @@ def main(argv=None):
     s.add_argument("file"); s.add_argument("--phases", action="store_true", help="assault waves: losses, morale, end")
     s.add_argument("--seed", type=int); s.set_defaults(fn=cmd_siege)
     s = sub.add_parser("upkeep", help="weekly campaign tick: treasury against supply and wages")
-    s.add_argument("file"); s.add_argument("--weeks", type=int, default=1); s.set_defaults(fn=cmd_upkeep)
+    s.add_argument("file", nargs="?"); s.add_argument("--weeks", type=int, default=1); s.set_defaults(fn=cmd_upkeep)
+    s.add_argument("--tithe", action="store_true", help="yearly tithe convoy as an escort job card")
+    s.add_argument("--seed", type=int)
     s = sub.add_parser("forage", help="forage herbs on a terrain table, or --check the table")
     s.add_argument("terrain", nargs="?"); s.add_argument("--table"); s.add_argument("--check", action="store_true")
     s.add_argument("--mod", type=int, default=0); s.add_argument("--dc", type=int, default=15)
@@ -12281,6 +12519,7 @@ def main(argv=None):
     s.add_argument("--retold", type=int, help="retellings: the scale grows and each teller adds a bias")
     s.add_argument("--event", help="--retold: what really happened"); s.add_argument("--size", type=int, default=4)
     s.add_argument("--hours", type=float, default=1); s.add_argument("--seed", type=int)
+    s.add_argument("--pacts", type=int, help="N unconfirmed alliance or pact rumours between factions")
     s.add_argument("--calendar", metavar="FILE", help="news by month: lag, updates, dead ends, cancelled items")
     s = sub.add_parser("triggers", help="check IF/THEN triggers: bound or unbound, a visible result each")
     s.add_argument("file"); s.set_defaults(fn=cmd_triggers)
@@ -12312,7 +12551,9 @@ def main(argv=None):
     s = sub.add_parser("casefile", help="check an investigation case file: closers, minutes, beats, links")
     s.add_argument("file"); s.set_defaults(fn=cmd_casefile)
     s = sub.add_parser("lore", help="check a knowledge-check ladder: 3-5 tiers, DCs up by 5, a twist tier")
-    s.add_argument("file"); s.set_defaults(fn=cmd_lore)
+    s.add_argument("file", nargs="?"); s.set_defaults(fn=cmd_lore)
+    s.add_argument("--seeds", choices=list(LORE_SEEDS), help="a quest seed: heroic saga or divine myth")
+    s.add_argument("--seed", type=int)
     s = sub.add_parser("arc", help="check an adventure arc: levels per chapter, finale gold share")
     s.add_argument("file"); s.set_defaults(fn=cmd_arc)
     s = sub.add_parser("treasure-gap", help="gold per PC to reach par wealth for the level (our curve)")
@@ -12380,7 +12621,9 @@ def main(argv=None):
     s.add_argument("--control", type=float); s.add_argument("--kind", choices=list(TAX_CLASS), default="land")
     s.add_argument("--people", type=int, default=1); s.set_defaults(fn=cmd_tax)
     s = sub.add_parser("citychange", help="city change clock deck: check, draw, advance per session")
-    s.add_argument("action", choices=["check", "draw", "advance"]); s.add_argument("deck")
+    s.add_argument("action", nargs="?", choices=["check", "draw", "advance"]); s.add_argument("deck", nargs="?")
+    s.add_argument("--festival", action="store_true", help="draw a festival card for the city tick")
+    s.add_argument("--yearly", action="store_true", help="draw a yearly regional event")
     s.add_argument("--by", type=int, default=1); s.add_argument("--seed", type=int)
     s.set_defaults(fn=cmd_citychange)
     s = sub.add_parser("haul", help="treasure in against a planned rate per session or level")
