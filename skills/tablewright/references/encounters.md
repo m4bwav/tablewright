@@ -32,3 +32,19 @@ Multiply by the number of characters. The 2024 rules drop the old group-size mul
 ## Beyond the number
 
 Many weak foes act more often than one strong one; a solo boss at +3 or +4 (PF2e) lands crits; ranged foes behind cover and difficult terrain raise the real threat. Mention these before the band.
+
+## Read the stat block (5e)
+
+Before a fight, turn each foe's numbers into a plan so no choice is made cold at the table. `tt.py tactics foes.json` does steps 1 to 5. The bands and HP bars are a book rule, unverified in play; override any line that clashes with your story.
+
+1. Role: the highest attack stat (Str, Dex or a mental score) and whether Dex or Con is higher. Str and Con slug it out; Str and Dex strike hard and fast; high Dex with a ranged attack snipes; Dex and Con skirmish; a mental score casts, from range when Dex leads, up close when Con leads; Charisma with social skills talks first; Str, Dex and Con all 10 or less avoid fighting.
+2. Int sets how well it plans (7 or less: one routine; 12 or more: coordinates; 14 or more: aims at weak spots). Wis sets how it picks targets and when it gives up.
+3. Opening: Perception plus Stealth means ambush; a bonus-action Hide means hit and run; pack foes close in numbers.
+4. Retreat point: cautious foes leave after losing 30% of their HP, aggressive ones after 60%, fanatic or mindless ones never. A shock attacker that drops no one in 3 rounds leaves.
+5. Retreat style: walking speed over 30 Dashes, AC over 15 Dodges, another movement mode leaves where the party cannot follow.
+6. Motive from creature type, attitude from alignment, flavour text last. Write one line on what it does when the party refuses it what it wants.
+7. A dull foe needs one enlivener: more and weaker, lower HP, terrain, a hazard, a way around, a third party, or a quick end.
+
+Input: a JSON list (or `{"foes": [...]}`) of foes with `name`, `str` to `cha`, `hp`, `ac`, `speed` (`{"walk": 30, "fly": 60}`), `skills` (`{"stealth": 4}`), `ranged` (true when it has a ranged attack) and `flags` (`fanatic`, `mindless`, `pack`, `bonus_hide`, `cautious`, `aggressive`). Brutes and shock attackers default to aggressive, the rest to cautious. A typed `role` that disagrees with the scores warns and exits 1; the derived role is a guide, so keep yours when the creature is odd.
+
+Source: Keith Ammann, The Monsters Know What They're Doing (2019), chapter "Why These Tactics?", and MOAR! Monsters Know What They're Doing (2021), chapter "How to Analyze a Stat Block". Method summarised in our words.

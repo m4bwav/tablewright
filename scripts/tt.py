@@ -32,6 +32,7 @@ Commands:
   haul        treasure in against a planned rate, removal variety, magic shops
   improvise   a GM gut call (no, maybe, sure) to a DC, our numbers
   endgame     check a board or card game's endgame: runaway leader, kingmaking, slowdown
+  tactics     5e foe tactics card: role, target rule, opening, retreat point
   scout       seeded contested scouting roll; a bad loss gives a false report
   alert       dungeon alert track (init, raise, lower, show)
   backlog     check a campaign hook backlog (5 to 15 open, worsens, ties)
@@ -11829,6 +11830,119 @@ def cmd_spree(a):
     print("questions: who gains from the chaos? who would replace the cause? what does the watch already know?")
 
 
+TACTIC_ROLES = ("brute", "shock attacker", "sniper", "skirmisher", "artillery caster", "support caster",
+                "parley-first", "avoider")
+SOCIAL_SKILLS = ("deception", "intimidation", "persuasion")
+BOOK_RULE = "book rule, unverified"
+
+
+def tactic_role(f):
+    """Role from the highest attack stat and Dex against Con (5e scores)."""
+    sc = {k: int(f.get(k, 10)) for k in ABILITIES}
+    skills = {k.lower() for k in f.get("skills", {})}
+    if max(sc["str"], sc["dex"], sc["con"]) <= 10:
+        return "avoider"
+    off = max(("str", "dex", "int", "wis", "cha"), key=lambda k: sc[k])  # ties keep the earlier, physical stat
+    if off in ("int", "wis", "cha"):
+        if off == "cha" and skills & set(SOCIAL_SKILLS):
+            return "parley-first"
+        return "artillery caster" if sc["dex"] > sc["con"] else "support caster"
+    if off == "str":
+        return "shock attacker" if sc["dex"] > sc["con"] else "brute"
+    if sc["con"] >= 14 and sc["con"] >= sc["str"]:
+        return "skirmisher"
+    return "sniper" if f.get("ranged") else "shock attacker"
+
+
+def int_band(v):
+    if v <= 7: return "instinct: one fixed routine"
+    if v <= 11: return "adapts a little when losing"
+    if v <= 13: return "plans and coordinates with allies"
+    if v <= 18: return "plans and targets the party's weak spots"
+    return "plans and finds even hidden weak spots"
+
+
+def wis_band(v):
+    if v <= 7: return "first foe it meets; flees too late"
+    if v <= 11: return "nearest or first seen"
+    if v <= 13: return "picks its target; may parley when outmatched"
+    return "fights only sure or forced fights; bargains, bullies or bluffs"
+
+
+def tactic_card(f):
+    flags = {x.lower() for x in f.get("flags", [])}
+    skills = {k.lower() for k in f.get("skills", {})}
+    role = tactic_role(f)
+    hp, ac = int(f.get("hp", 0)), int(f.get("ac", 10))
+    speed = f.get("speed", {"walk": 30})
+    if isinstance(speed, int):
+        speed = {"walk": speed}
+    walk = int(speed.get("walk", 0))
+    if {"perception", "stealth"} <= skills:
+        opening = "ambush from cover at its best range"
+    elif "bonus_hide" in flags:
+        opening = "hit and run: strike, then Hide as a bonus action"
+    elif "pack" in flags:
+        opening = "close in numbers and flank"
+    elif role in ("sniper", "artillery caster"):
+        opening = "open from range, keep distance"
+    elif role == "parley-first":
+        opening = "talk first; fight only if talk fails"
+    elif role == "avoider":
+        opening = "avoid the fight unless it has an edge"
+    else:
+        opening = "close and attack"
+    if flags & {"fanatic", "mindless"}:
+        retreat, at = "never", None
+    else:
+        aggressive = "aggressive" in flags or ("cautious" not in flags and role in ("brute", "shock attacker"))
+        lost = 0.6 if aggressive else 0.3
+        at = round(hp * (1 - lost))
+        retreat = f"at {at} HP or less ({int(lost * 100)}% lost, {'aggressive' if aggressive else 'cautious'})"
+        if role == "shock attacker":
+            retreat += "; or after 3 rounds without dropping anyone"
+    alt = sorted((k for k in speed if k != "walk" and int(speed[k]) > 0), key=lambda k: -int(speed[k]))
+    if retreat == "never":
+        style = "none: fights to the end"
+    elif walk > 30:
+        style = "Dash"
+    elif ac > 15:
+        style = "Dodge while backing off"
+    elif alt:
+        style = f"leave by {alt[0]} where pursuers cannot follow"
+    else:
+        style = "Disengage"
+    warns = []
+    typed = (f.get("role") or "").strip().lower()
+    if typed and typed != role:
+        warns.append(f"typed role {typed} but the scores read as {role}")
+    if not hp:
+        warns.append("no hp: retreat point cannot be set")
+    return {"name": f.get("name", "foe"), "role": role, "tactics": int_band(int(f.get("int", 10))),
+            "targets": wis_band(int(f.get("wis", 10))), "opening": opening, "retreat": retreat,
+            "retreat_hp": at, "retreat_style": style, "warnings": warns}
+
+
+def cmd_tactics(a):
+    d = load_json(a.file)
+    foes = d.get("foes") if isinstance(d, dict) else d
+    if not isinstance(foes, list) or not foes:
+        die("tactics: give a list of foes, or an object with a foes list")
+    cards = [tactic_card(f) for f in foes]
+    if a.json:
+        print(json.dumps({"system": "5e", "thresholds": BOOK_RULE, "foes": cards}, indent=2))
+    else:
+        print(f"5e stat blocks only. Bands and HP bars: {BOOK_RULE}.")
+        for c in cards:
+            print()
+            print(f"{c['name']}: {c['role']}")
+            for k in ("tactics", "targets", "opening", "retreat", "retreat_style"):
+                print(f"  {k.replace('_', ' ')}: {c[k]}")
+            for w in c["warnings"]:
+                print(f"  warn: {w}")
+    sys.exit(1 if any(c["warnings"] for c in cards) else 0)
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="tt.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -12790,6 +12904,8 @@ def main(argv=None):
     s.add_argument("file"); s.set_defaults(fn=cmd_threats)
     s = sub.add_parser("worldhop", help="visited world rated against home: time, magic, technology, ecology, quirk")
     s.add_argument("file"); s.set_defaults(fn=cmd_worldhop)
+    s = sub.add_parser("tactics", help="5e foe tactics card from scores, HP, AC, speeds, skills, flags")
+    s.add_argument("file"); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_tactics)
     s = sub.add_parser("licence", help="notices for the bundled tables")
     s.set_defaults(fn=lambda a: print(LICENCE))
     a = p.parse_args(argv)

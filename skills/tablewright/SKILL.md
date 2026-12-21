@@ -15,6 +15,8 @@ Run as `python "${CLAUDE_PLUGIN_ROOT}/scripts/tt.py" <command>`. Private data (c
 3. `tt.py budget --system 5e --party 4 --level 5 --threat moderate` gives the XP to spend and sample foe counts. Pick real creatures from the system's own books or the person's notes; tablewright ships numbers only.
 4. Say what the band means at the table (PF2e: moderate is a fair fight, severe can kill a careless party; 5e 2024: high can drop a character) and suggest one change to move the band (add or remove a foe, swap a foe for one a level lower). Terrain, action economy and solo bosses matter more than the number: name them.
 
+5. For 5e foe tactics, `tt.py tactics foes.json` reads each stat block into a role, target rule, opening move and retreat point (book rule, unverified). Checklist: "Read the stat block" in [references/encounters.md](references/encounters.md).
+
 Tables and sources: [references/encounters.md](references/encounters.md).
 
 ## At the table
