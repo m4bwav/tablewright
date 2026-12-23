@@ -4,9 +4,14 @@ Related: [SKILL.md](skills/tablewright/SKILL.md), [RESEARCH.md](RESEARCH.md), [C
 
 Unit tests: `python -m pytest -q` (tt.py, made-up characters).
 
-Skill evals: [evals/evals.json](evals/evals.json), four cases. Run with evergreen-test: three runs with the skill and a no-skill baseline.
+Skill evals: [evals/evals.json](evals/evals.json), five cases. Run with evergreen-test: three runs with the skill and a no-skill baseline.
 
 ## Runs
+
+### 2026-12-23, one run of action-notes on a small model (claude -p with this plugin alone, Haiku, Windows)
+Does the short SKILL.md of 0.48.0 lead to a command and its notes? Yes, with the skill named in the prompt: the run called `tt.py about rooms xp`, wrote the rooms file with the fields it had read, ran `rooms --keys`, named both locks and offered a fix. It passed over the stake and timer lines `--keys` also printed and said so; since 0.48.1 a file made for the key check does not get them.
+
+Without the skill named, the same model solved the puzzle in its head and never loaded the skill. The answer was right: five rooms are too few to need a tool, so this case proves the way to the notes, not a gain over a bare model.
 
 ### 2026-11-25, one run per case, sonnet testers, Windows
 | Case | With skill | Bare |

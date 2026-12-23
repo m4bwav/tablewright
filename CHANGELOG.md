@@ -2,6 +2,10 @@
 
 Related: [RESEARCH.md](RESEARCH.md), [LEARNINGS.md](LEARNINGS.md).
 
+## 0.48.1 (2026-12-23)
+- `rooms --keys` (also `--pieces`, `--routes`, `--schedule`, `--muffle`, `--teleport`, `--hooks`, `--shift`) no longer reports every missing timer, threat, treat, stake and wonder when no room has any of them. A file made for the key check alone always failed, with 15 lines about pacing around the two that mattered; now it passes when its keys are fine. Why: a test run had to tell the reader which lines to ignore.
+- 3 new tests.
+
 ## 0.48.0 (2026-12-22)
 - SKILL.md went from 58 KB to 8 KB. It names all commands in one table by task; what each one reads moved, unchanged, to [references/commands.md](skills/tablewright/references/commands.md), one section per command instead of one paragraph per release. Why: the file is loaded on every use (about 15,000 tokens), and Codex reads only about 10,000 tokens of a file, so it never saw the last third.
 - `tt.py about NAME [NAME...]`: a new command that prints the notes of the named commands only; without a name the list by task. A wrong name gets the closest ones.
