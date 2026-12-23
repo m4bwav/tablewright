@@ -3939,6 +3939,7 @@ def cmd_awards(a):
 
 
 ROOM_KEYS = ("timer", "threat", "treat")  # the same tags prep's fight check reads
+ROOM_CHECKS = ("keys", "pieces", "routes", "schedule", "muffle", "teleport", "hooks", "shift")  # each asks one thing
 
 
 def cmd_rooms(a):
@@ -3959,17 +3960,22 @@ def cmd_rooms(a):
     if a.rally:
         return rooms_rally(a, rooms)
     errs, warns = [], []
-    if not 2 <= len(rooms) <= 4:
+    # a file made for one check (locks and exits, say) is not a pacing plan with every field missing
+    paced = not any(getattr(a, k) for k in ROOM_CHECKS) or any(r.get(k) for r in rooms for k in ROOM_KEYS + ("stake", "wonder"))
+    if not paced:
+        warns.append("no room has a timer, threat, treat, stake or wonder: pacing not checked")
+    elif not 2 <= len(rooms) <= 4:
         warns.append(f"{len(rooms)} rooms; 2 to 4 keeps a session moving (our default)")
     streak = 0
     for r in rooms:
         n = r.get("name", "?")
-        miss = [k for k in ROOM_KEYS if not r.get(k)]
-        if miss:
-            errs.append(f"{n}: no " + ", ".join(miss))
-        for k in ("stake", "wonder"):
-            if not r.get(k):
-                warns.append(f"{n}: no {k}")
+        if paced:
+            miss = [k for k in ROOM_KEYS if not r.get(k)]
+            if miss:
+                errs.append(f"{n}: no " + ", ".join(miss))
+            for k in ("stake", "wonder"):
+                if not r.get(k):
+                    warns.append(f"{n}: no {k}")
         dials = {k: r.get(k, 1) for k in LEVERS}
         for k, v in dials.items():
             if not isinstance(v, int) or not 1 <= v <= 6:
