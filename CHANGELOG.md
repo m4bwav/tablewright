@@ -1,5 +1,7 @@
 # Changelog
 
+Related: [RESEARCH.md](RESEARCH.md), [LEARNINGS.md](LEARNINGS.md).
+
 ## 0.47.0 (2026-12-20)
 - `tactics FILE.json [--json]`: a new command; a 5e tactics card per foe from ability scores, HP, AC, speeds, skills and flags: role (brute, shock attacker, sniper, skirmisher, artillery caster, support caster, parley-first, avoider), planning level from Int, target rule from Wis, opening move (ambush, hit and run, pack), retreat point (cautious 30% HP lost, aggressive 60%, fanatic or mindless never, shock attacker after 3 rounds without a kill) and retreat style (Dash, Dodge, another movement mode, Disengage). A typed `role` that disagrees with the scores warns. Why: foe roles were typed by hand and nothing set when a foe runs. Thresholds labelled book rule, unverified. Method from Keith Ammann, The Monsters Know What They're Doing (chapter "Why These Tactics?") and MOAR! (chapter "How to Analyze a Stat Block"); words and code ours.
 - `references/encounters.md`: a "Read the stat block" checklist, routed from SKILL.md. Same source.
