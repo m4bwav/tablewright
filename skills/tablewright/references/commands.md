@@ -11,6 +11,9 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 ### encounter
 
+- `tt.py encounter --system pf2e --party 4 --level 3 --foe 5 --foe 2 --foe 2` gives total XP, the threat band and what the next band needs. It exits 1 when a foe is more than 4 levels above the party.
+- `--mission rescue --clock 4 --healers 1` gives warnings for a kill-only goal, a goal with no round limit, a clock outside 1 to 5 rounds, and foes that heal.
+- Reinforcements: `--wave 3:2x1` (round 3, two level-1 foes; add `:bridge` if the prep step `bridge` removes it), `--pool N` warns when waves draw past the defenders, `--prep bridge` marks done prep (warns when it removes no wave), `--morale half` says when foes retreat (warned when waves have none), `--smart` warns without `--escape`. `--hazard L` adds hazards; identical ones count barely more than one.
 - `encounter` is the real math.
 - `encounter --foe 3:brute`; prints a role count, warns when 4+ foes share one role.
 - `encounter --count-foe 2d4x1` (min, mean, max XP; warns when the max tops the deadliest band).
@@ -67,18 +70,15 @@ One section per command, grouped by what you are doing. Print only the ones you 
 ### fightcard
 
 - `tt.py fightcard f.json` (`tiers` [{`tactics`, `roster`}], `hatches` [{`trigger`, `effect`}], `boss`).
-- `fightcard --template`.
 - More in [subsystems.md](subsystems.md).
 
 ### foeprep
 
-- `foeprep`.
-- More in [subsystems.md](subsystems.md).
+- Input in [subsystems.md](subsystems.md).
 
 ### defeat
 
-- `defeat`.
-- More in [subsystems.md](subsystems.md).
+- Input in [subsystems.md](subsystems.md).
 
 ### hazard
 
@@ -89,13 +89,11 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 - `tt.py objective rooms.json --gate rune:3 --kill-list a,b,c` (rooms `flags`, foes by name; unreachable ones warn).
 - `objective --hold-rounds 5 [--wipe-counts]`.
-- `objective --fallback`.
 - More in [worlds-loot.md](worlds-loot.md).
 
 ### threats
 
-- `threats`.
-- More in [subsystems.md](subsystems.md).
+- Input in [subsystems.md](subsystems.md).
 
 ### mob
 
@@ -104,8 +102,8 @@ One section per command, grouped by what you are doing. Print only the ones you 
 ### morale
 
 - `tt.py morale --rating 12 --mod leader=2 --mod losses=-3 --seed 4` (2d10 over the modified rating breaks; `--roll` for a table roll).
-- `morale --break 12` (a third of starting units) and `morale --dice 2d6 --rating 1 --bands "rout<=4,fall back<=7,hold"`.
 - `tt.py morale --leader-cumulative 20 [--seed 3]` (flee chance +N% a round after the leader falls: cumulative odds per round, a seeded roll naming the round they flee).
+- `morale --break 12` (a third of starting units) and `morale --dice 2d6 --rating 1 --bands "rout<=4,fall back<=7,hold"`.
 - `morale --outnumbered 2 --allies 3 --foes 6` (no roll).
 - `morale --recover 3 --day 5`.
 
@@ -113,6 +111,7 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 ### tracker
 
+- The basics are in the skill itself, under "At the table": init, next, hit, heal, cond, add, show, `--public`.
 - `tt.py tracker init ... --timer 60`, then `tracker late` marks the current player delayed and moves on. The GM may pause the clock while looking things up.
 - `tt.py tracker effect Orc "on fire" 3` counts down a round each new round and ends at 0.
 - `tt.py tracker clock Fuse 3 --unit turn`. `tracker clock tick Fuse --fail`; at 0 the clock fires.
@@ -200,7 +199,6 @@ One section per command, grouped by what you are doing. Print only the ones you 
 - `prep card.md --rotation` (fight `type:`), `--purpose` (fight `purpose:`; show-villain needs `escape:`, warning needs `clues:`), `--end 22:30 --climax-min 45`.
 - `prep --cues [N]` wants N leads with `cue:` (default 3).
 - `prep card.md --players pl.json` (scenes `serves:`, `lead:`; players `wants`, `engagement`) or `--finale [--pcs]` (scenes `conflict:`; ## Finale `beat:` mayhem|duel|resolution, `pc:`, `opponent:`).
-- `prep --secret`.
 - More in [subsystems.md](subsystems.md).
 
 ### threads
@@ -247,9 +245,9 @@ One section per command, grouped by what you are doing. Print only the ones you 
 ### table
 
 - For random tables, `tt.py table travel.csv` (columns `roll,kind,difficulty,avoidable`, rolls like `1-4`) exits 1 on rolls with no row or overlaps, warns when rolls do not run 1 to a standard die (`--die N` to name it; step tables without `kind` work) and warns when fights fill over 35% of the die (`--max-fight`) or an easy fight cannot be avoided. `tt.py table combine a.csv b.csv [c.csv d.csv] --seed N --count K` rolls 2 to 4 tables together (each checked, 6+ rows) and prints K combinations without repeats while the tables allow.
+- `tt.py table check t.csv --dice 2d10` (gaps, overlaps, each row's chance); `tt.py table lint enc.json` (each entry needs `hook`, `truth`, `check`, `morale`).
 - A `table` CSV may add a `when` column (moving, camped, any); all one state warns.
 - A `table` CSV `sub` column names `file.csv:dN`; the sub-table must have N rows.
-- `tt.py table check t.csv --dice 2d10` (gaps, overlaps, each row's chance); `tt.py table lint enc.json` (each entry needs `hook`, `truth`, `check`, `morale`).
 - `table` takes an optional `side` column (party, residents, both) and warns when nothing troubles the residents.
 - `table m.csv --band` (columns `power`, `severity` as a number or none..catastrophic) fails when a stronger row is milder.
 - `table combine a.csv b.csv --filter size=large` keeps matching rows (blank or `any` match all; `|` lists several).
@@ -278,13 +276,11 @@ One section per command, grouped by what you are doing. Print only the ones you 
 ### hooks
 
 - City hook decks: `tt.py hooks deck.json` (rows with `text`, `shape`, `district`, `stakes`, `choice`, `followup`, `rumour`, `truth`) wants every tag, two choices on plot hooks, a followup on framed, accused, mistaken or ambush hooks and a truth behind each rumour.
-- `hooks --from-loot`.
 - More in [worlds-loot.md](worlds-loot.md).
 
 ### premise
 
 - `tt.py premise card.json` (`type`, `core`, `twist`, `root`, `hook` {`type`, `root`}, `finish_line`, `factions` [{`name`, `agenda`}], `at_risk`, `faulty_intel`, `choice`) fails on a missing core or twist, a hook layer that is the same premise and root, pursuit with no finish line, a race without an agenda per faction, or an investigation with nothing that can be lost.
-- `premise --clash`.
 - More in [worlds-loot.md](worlds-loot.md).
 
 ### develop
@@ -295,7 +291,7 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 - `tt.py twist twists.json` checks planned twists (`text`, `axis`, `sign`, `removes`, `workaround`): a twist that takes an ability away needs a workaround, all on one axis warns, none positive warns.
 - `twist p.json --prophecy` (`kind` if|when, `goal`, `symbols` [{`symbol`, `referent`, `hints`}]).
-- `twist --briefing`.
+- `twist --briefing`: a twist in which the mission briefing is wrong.
 
 ### villain
 
@@ -308,7 +304,6 @@ One section per command, grouped by what you are doing. Print only the ones you 
 - `villain v.md [--clues c.json]` (`stimuli:`, `weakness:` need `clue: ..; reveals: K`).
 - `villain v.md --scheme` (`motive: envy because ...`, `side_goal:`, `step: ...; interrupt: ...`, `if_wins:`, `stop:`, `hireling:`/`henchman:`/`lackey:`).
 - `villain card.md --org|--interview|--key`.
-- `villain --proxies`.
 - More in [subsystems.md](subsystems.md).
 
 ### recurring
@@ -339,7 +334,7 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 - `tt.py calendar days.json` ({"groups": {name: [{day, event}]}}) prints each timeline and warns when groups drift `--drift 3` days apart.
 - `calendar --holidays`.
-- `calendar --reckonings`.
+- `calendar --reckonings`: older calendar reckonings with their offsets, and a dated clue that needs converting.
 
 ### playtest
 
@@ -349,9 +344,9 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 ### fiveroom
 
+- Entrance, puzzle, setback, climax, reward (a role is a step, not one map room). `tt.py fiveroom plan.json` exits 1 on roles out of order, not exactly one climax near the end, a puzzle with under two solutions, a setback that costs nothing, or a climax with no non-damage lever; it warns on a missing earlier clue, missing climax terrain, no twist or hook in the reward, areas 1 and 2 in the same mode, and planned minutes outside 120 to 240. Fields: `role`, `mode`, `solutions`, `clue_in` (area number), `fail_cost`, `lock_in` and `reset`, `min_players`, `cost`, `lever`, `terrain`, `immune` and `weakness`, `twist` or `hook`, `minutes`, `xp`; plan-level `party` and `fight_budget`. Puzzles warn without a `fail_cost` and fail when they lock in with no reset or need more players than the party; a climax foe `immune` with no `weakness` warns; a puzzle with `hints` or `reward` warns on no hints, no `baseline:` hint or no reward; setback plus climax `xp` over `fight_budget` warns. Hand the map to mapwright with the roles marked on its rooms; keep loops around the critical path.
 - A `fiveroom` climax may carry `tiers` {`minimum`, `middle`, `full`}; fewer than three, or a minimum that needs a kill, warns.
 - Fiveroom areas with `dynamic: yes` want `response` and `plan`.
-- Entrance, puzzle, setback, climax, reward (a role is a step, not one map room). `tt.py fiveroom plan.json` exits 1 on roles out of order, not exactly one climax near the end, a puzzle with under two solutions, a setback that costs nothing, or a climax with no non-damage lever; it warns on a missing earlier clue, missing climax terrain, no twist or hook in the reward, areas 1 and 2 in the same mode, and planned minutes outside 120 to 240. Fields: `role`, `mode`, `solutions`, `clue_in` (area number), `fail_cost`, `lock_in` and `reset`, `min_players`, `cost`, `lever`, `terrain`, `immune` and `weakness`. `twist` or `hook`, `minutes`. `xp`; plan-level `party` and `fight_budget`. Puzzles warn without a `fail_cost` and fail when they lock in with no reset or need more players than the party; a climax foe `immune` with no `weakness` warns; a puzzle with `hints` or `reward` warns on no hints, no `baseline:` hint or no reward; setback plus climax `xp` over `fight_budget` warns. Hand the map to mapwright with the roles marked on its rooms; keep loops around the critical path.
 - `fiveroom plan.json` with `shape: nine` and `nodes` [{`id`, `links`, `end`}] (9 nodes, all reachable, 3+ routes start to end, dead ends warn).
 
 ### adventure
@@ -364,7 +359,6 @@ One section per command, grouped by what you are doing. Print only the ones you 
 - `adventure a.json --day [--cap 12]` (scenes `difficulty`, `rest` short|long).
 - `adventure a.json --matrix time` (`events` [{`name`, `date`, `where`, `readings`}]).
 - `adventure a.json --false-patron` (`patron` {`motive`, `knows`, `intermediaries`, `betrayal_trigger`, `escape`, `tell`}).
-- `adventure --kinds`.
 - More in [subsystems.md](subsystems.md).
 
 ### oneshot
@@ -390,13 +384,12 @@ One section per command, grouped by what you are doing. Print only the ones you 
 - `rooms r.json --skip DOOR` (`shortcuts` [{`door`, `to`}], `goal`, `awards`) or `--rally FOE` (foes `flee_to`/`flees`, `count`).
 - `rooms r.json --force DOOR [--pick]` (`doors` [{`force`/`lock` {`dc`, `minutes`, `noise`}}]) or `--eras present,past` (rooms `eras` {era: {`treasure`, `portal`}}).
 - `rooms r.json --surrender` (`schedule`, `surrender` or `flee`) or `--readaloud` (`read_aloud`).
-- `rooms --showcase`.
 - More in [subsystems.md](subsystems.md).
 
 ### site
 
-- `site --recorrupt 10 --live 3`.
 - `tt.py site s.json` (`location`, `entries`, `upkeep`, `ecology`, `visitors`, `doors` [{`locked`, `lock`, `beyond`}], `drops` [{`depth`, `bottom`}], `treasure` [{`guard`}], `rumours` [{`text`, `true`}], `clock` {`turns`, `signs` [{`turn`}]}).
+- `site --recorrupt 10 --live 3`.
 - `site` lair card (`lair: true` or `owner`, with `level`, `party_size`, `resolutions` [parley, bribe...], `after`). `site --snitch` (`residents` [{`name`, `hostile`, `if_left`}]), `factions` [{`name`, `truce_with`, `price`, `after`}].
 - `site s.json --food [--prey-per 4]` (`creatures` [{`diet` predator|prey|guardian, `count`, `food`, `hoard_origin`}]), `--purpose defensive|residential|storage|temple` (`areas` [{`name`, `kind`}]), `--water` (`settlements`/`camps` [{`heads`, `water` {`source`, `flow` trickle|well|spring|stream|river|lake}}]).
 - `site s.json --stronghold` (`stronghold` {`purpose`, `builder`, `age`, `condition` ruin..pristine}, `traps`, `odd_guards`), `--access secret|controlled|fluctuating|public` (`halls` [{`name`, `door`, `test`, `access`}], `test_at`).
@@ -404,7 +397,6 @@ One section per command, grouped by what you are doing. Print only the ones you 
 - `site s.json --edge --ward` (`areas` [{`edge`, `fall_safe`, `ward`, `routes` [{`magic`}]}]).
 - `site` `castle_kind` ruler seat|vassal seat|border fort|bandit hold.
 - `site --bluffs 4 [--guardian 6] --seed N` (layered deterrents, one real, a guardian that breaks after a third fall).
-- `site --signs`.
 - More in [subsystems.md](subsystems.md).
 
 ### sandbox
@@ -471,8 +463,7 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 ### deckcrawl
 
-- `deckcrawl`.
-- More in [worlds-loot.md](worlds-loot.md).
+- Input in [worlds-loot.md](worlds-loot.md).
 
 ### chase
 
@@ -502,7 +493,7 @@ One section per command, grouped by what you are doing. Print only the ones you 
 ### lore
 
 - `tt.py lore l.json` (3-5 `tiers` [{`dc`, `reveals`, `twist`}], DCs up by 5).
-- `lore --seeds`.
+- `lore --seeds saga|myth`: a quest seed, heroic saga or divine myth.
 
 ### interrogate
 
@@ -510,13 +501,13 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 ### rumors
 
-- `rumors` with `{quests, rumors: [{quest, true: yes|no|later}]}`.
 - `tt.py rumors r.json` (`leads` [{`skill`, `dc`, `reveals`, `points_to`, `free`, `gives_answer`}], `facts`): a lead with no reveals or points_to, a single skill, no free lead, or a key fact with under 2 leads fails.
+- `rumors` with `{quests, rumors: [{quest, true: yes|no|later}]}`.
 - `rumors --spread 6 [--edge 20] [--rate 1]` (hours for hot news); `rumors r.json --truth [--max-true 0.25]` (`true: partial` allowed).
 - `rumors --venue eatery|inn|tavern --hours N`.
 - `rumors --retold 3 --event TEXT`.
 - `rumors --calendar c.json` (`items` [{`id`, `happened`, `month`, `text`, `updates`, `dead_end`, `cancelled_by`}]).
-- `rumors --pacts`.
+- `rumors --pacts N`: N unconfirmed rumours of alliances and pacts between factions, as hooks.
 
 ### negotiate
 
@@ -528,7 +519,7 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 - `tt.py talk t.json` (petitioner, granter, want, `opening` leverage, 2+ `fallback`, `bottom_line`; `resist: no` should be a quick answer; `talk --list`).
 - `talk --rapport --acts coin,favour,secret,cost`.
-- `talk --address`.
+- `talk --address`: forms of address by rank; too low costs rapport, too high reads as flattery.
 
 ### favor
 
@@ -569,7 +560,6 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 ### pcs
 
-- `pcs` (`name`, `permanent` count) and `items` (`name`, `kind` permanent or consumable, `interested`, `agreed`). Gold splits evenly; a permanent item goes to the agreed PC, else the interested PC with the fewest permanent items, ties by a seeded roll; consumables are left to the players.
 - `tt.py pcs p.json [--drift]` (`secrets`, `devices`, `owed`, `writeout`, `level`).
 
 ### strength
@@ -628,7 +618,6 @@ One section per command, grouped by what you are doing. Print only the ones you 
 - `npcs card.md --roles` (`role: patron|ally|neutral|hinderer|competitor|enemy|wild card; activates: ..`, hinderers want `tell:`, `central: yes` warns).
 - `npcs` `kind: official; controls: ...; skim: ...`.
 - `npcs --whereabouts morning|day|evening|night [--roll N]`.
-- `npcs --cast`.
 - More in [subsystems.md](subsystems.md).
 
 ### hirelings
@@ -641,16 +630,14 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 ### uplift
 
-- `uplift`.
-- More in [worlds-loot.md](worlds-loot.md).
+- Input in [worlds-loot.md](worlds-loot.md).
 
 ## Treasure, trade and crafts
 
 ### loot
 
-- `tt.py loot loot.json --seed N` with `gold`.
+- `tt.py loot loot.json --seed N` with `gold`, `pcs` (`name`, `permanent` count) and `items` (`name`, `kind` permanent or consumable, `interested`, `agreed`). Gold splits evenly; a permanent item goes to the agreed PC, else the interested PC with the fewest permanent items, ties by a seeded roll; consumables are left to the players.
 - `loot` files may add `owner` {`intelligent`, `can_use` [item names], `random`}; items may carry `usable` and `magic`.
-- `loot --compose/--lint/--fit`.
 - More in [worlds-loot.md](worlds-loot.md).
 
 ### hoard
@@ -671,7 +658,7 @@ One section per command, grouped by what you are doing. Print only the ones you 
 - Non-item rewards in `item` (`reward: blessing`) need `condition` or `expectation`.
 - `item` warns on a `consumable` with no `roll` and no `made_by`.
 - `item` takes `breaks_after` (failures per rest) with a `save`.
-- `item --look`.
+- `item --look`: rolls an unknown item's look, limit and use hint.
 
 ### stash
 
@@ -784,8 +771,7 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 ### survey
 
-- `survey`.
-- More in [worlds-loot.md](worlds-loot.md).
+- Input in [worlds-loot.md](worlds-loot.md).
 
 ## Towns and streets
 
@@ -797,7 +783,7 @@ One section per command, grouped by what you are doing. Print only the ones you 
 - `settlement c.json --news` (`news`, `law` lists by size; cities want a crier and a constable), `--temples` (`temples` [{`name`, `kind`, `faithful`}]), `--justice` (`justice` [{`offence`, `sentence`}]).
 - `settlement c.json --purchase-limit`.
 - `settlement --justice` `courts` [{`case`, `judge`, `speed` swift|steady|slow, `predictability` strict|fair|erratic|bought, `tip`}].
-- `settlement --law`.
+- `settlement --law [--power --code-age --enforce --honest --blind 0-4] [--outlawry]`: how fair justice is, with carry and spell levels.
 
 ### tavern
 
@@ -839,15 +825,15 @@ One section per command, grouped by what you are doing. Print only the ones you 
 ### citychange
 
 - `tt.py citychange check|draw|advance deck.json` runs city change clocks.
-- `citychange --festival/--yearly`.
+- `citychange --festival` draws a festival card for the city's change step, `citychange --yearly` a yearly regional event.
 
 ### spree
 
-- `spree`.
+- `tt.py spree [--cause NAME] --seed N`: a crime spree with its root cause, a fix or a patch, what each costs, and questions to answer.
 
 ### riot
 
-- `riot`.
+- `tt.py riot [--mobs N] [--citywide] [--boiling] [--roll N] --seed N`: a riot as component mobs, with calm-down check, counter-demonstration and damage.
 
 ### blaze
 
@@ -869,29 +855,25 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 ### world
 
-- For a setting, write `## Traits` with 6 to 8 bullets, each `trait: the place, NPC or faction where players meet it`, then `tt.py world card.md`; it exits 1 on too few or too many traits or a trait with no anchor. Optional sections are checked too: `## Nations` bullets need `internal:` and `external:` conflicts, `## Societies` need `leader:`, `goal:` and `rule:` (reward or punishment), `## Cities` need `theme:`, `food:`, `shelter:`. `shop:` and `twist:`.
+- For a setting, write `## Traits` with 6 to 8 bullets, each `trait: the place, NPC or faction where players meet it`, then `tt.py world card.md`; it exits 1 on too few or too many traits or a trait with no anchor. Optional sections are checked too: `## Nations` bullets need `internal:` and `external:` conflicts, `## Societies` need `leader:`, `goal:` and `rule:` (reward or punishment), `## Cities` need `theme:`, `food:`, `shelter:`, `shop:` and `twist:`.
 - `world` takes `## Principles` (3 to 7) and `## Locations` (3 to 5 details plus `weather:`).
 - `world w.md --magic` (## Magic `abundance:`, `cost_per_use:`, `finite:`, `controller:`, `lever:`).
 
 ### approach
 
-- `approach`.
-- More in [worlds-loot.md](worlds-loot.md).
+- Input in [worlds-loot.md](worlds-loot.md).
 
 ### pantheon
 
-- `pantheon`.
-- More in [worlds-loot.md](worlds-loot.md).
+- Input in [worlds-loot.md](worlds-loot.md).
 
 ### worldhop
 
-- `worldhop`.
-- More in [subsystems.md](subsystems.md).
+- Input in [subsystems.md](subsystems.md).
 
 ### colony
 
-- `colony`.
-- More in [worlds-loot.md](worlds-loot.md).
+- Input in [worlds-loot.md](worlds-loot.md).
 
 ### habitation
 
@@ -935,7 +917,7 @@ One section per command, grouped by what you are doing. Print only the ones you 
 ### upkeep
 
 - `tt.py upkeep army.json --weeks 4` (`treasury`, `income`, `wages`). All costs come from the user's file.
-- `upkeep --tithe`.
+- `upkeep --tithe`: a yearly tithe convoy as an escort job card.
 
 ### war
 
@@ -945,33 +927,27 @@ One section per command, grouped by what you are doing. Print only the ones you 
 
 ### vp
 
-- `vp`.
-- More in [subsystems.md](subsystems.md).
+- Input in [subsystems.md](subsystems.md).
 
 ### influence
 
-- `influence`.
-- More in [subsystems.md](subsystems.md).
+- Input in [subsystems.md](subsystems.md).
 
 ### research
 
-- `research`.
-- More in [subsystems.md](subsystems.md).
+- Input in [subsystems.md](subsystems.md).
 
 ### infiltration
 
-- `infiltration [--prep]`.
-- More in [subsystems.md](subsystems.md).
+- Input in [subsystems.md](subsystems.md).
 
 ### starship
 
-- `starship`.
-- More in [subsystems.md](subsystems.md).
+- Input in [subsystems.md](subsystems.md).
 
 ### subsystem
 
-- `subsystem` (Starfinder 2e GM Core, Paizo, ORC License).
-- More in [subsystems.md](subsystems.md).
+- Input in [subsystems.md](subsystems.md).
 
 ## Other
 
@@ -982,6 +958,10 @@ One section per command, grouped by what you are doing. Print only the ones you 
 ### scout
 
 - `tt.py scout --scout-mod 2 --hide-mod 1 --seed 5`.
+
+### about
+
+- `tt.py about` lists the commands by theme; `tt.py about rooms xp` prints their notes.
 
 ### licence
 

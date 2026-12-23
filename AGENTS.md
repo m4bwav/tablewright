@@ -12,6 +12,7 @@ tablewright: one hub skill, `skills/tablewright/`. `scripts/tt.py` is the CLI (s
 - Bundle rules numbers only, with their licence notice (`tt.py licence`): no rules text, creatures or art from any book or site.
 - Python 3.9+, standard library only. UTF-8, LF. Exit 2 is a usage or validation error.
 - Every change gets a test: `python -m pytest -q`.
+- `skills/tablewright/SKILL.md` is loaded on every use, so it stays under 12,000 bytes. A new command or mode gets its notes under its own `### name` in `skills/tablewright/references/commands.md` (`tt.py about` prints them), a help line in the parser, and its name in the table in SKILL.md.
 - Evergreen unit at the root: read `evergreen.json` before editing; changes go in CHANGELOG with the reason, lessons in LEARNINGS.
 - A release bumps `.claude-plugin/plugin.json` and CHANGELOG together.
 - Plain short sentences, no em dashes, relative links. No AI attribution anywhere.

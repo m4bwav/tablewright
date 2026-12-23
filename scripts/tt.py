@@ -1,69 +1,7 @@
 #!/usr/bin/env python3
 """tablewright CLI: tabletop RPG table work, standard library only.
 
-Commands:
-  encounter   XP total and threat band of a planned fight (pf2e, sf2e, 5e)
-  budget      XP to spend for a threat, with example foe mixes
-  tracker     initiative and HP tracker kept in a JSON file
-  sheet       character JSON (common schema) to a one-page markdown sheet
-  check       check a character JSON against the common schema
-  prep        check a session prep card (opening, leads, NPC goals, fight exits)
-  combat-log  turn times of a real fight, flags players over 90 s a turn
-  threads     story promises still open, latest first; --finale fails on any open
-  session-log print a session log template (its threads feed 'threads')
-  npcs        check three-line NPC cards (look; doing now; hook because why)
-  world       check a setting card (6 to 8 traits, each anchored)
-  fiveroom    check an adventure plan against the five-role arc
-  table       check a roll table CSV; 'table combine A B' rolls tables together
-  item        check magic items (drawback, cost axis, uses, friction)
-  mystery     check a mystery's clues per conclusion and its suspects
-  safety      check a table safety plan (cut and brake calls, debrief, confirmations)
-  calendar    world-day ledger; warns when split groups drift apart
-  hirelings   hireling loyalty from pay, treatment, charisma; --roll a check
-  district    check city district cards (watch, bribe, gate, curfew, owner)
-  chase       seeded city pursuit with complications
-  trap        check traps (trigger, detection, disable, effect, severity band)
-  downtime    check downtime activities (time, cost or sink, outcome table)
-  attendance  players present against the roster; advice for absent PCs
-  oneshot     check a one-shot card (bond, plot, finish, pregens with stakes)
-  fightcard   check a fight card (tiers that change tactics, escape hatches)
-  sandbox     check a hex sandbox kit (keys, homes, rumors, clash, factions)
-  tpk         remedy after a total party kill, by cause; --reason judges one PC death
-  haul        treasure in against a planned rate, removal variety, magic shops
-  improvise   a GM gut call (no, maybe, sure) to a DC, our numbers
-  endgame     check a board or card game's endgame: runaway leader, kingmaking, slowdown
-  tactics     5e foe tactics card: role, target rule, opening, retreat point
-  scout       seeded contested scouting roll; a bad loss gives a false report
-  alert       dungeon alert track (init, raise, lower, show)
-  backlog     check a campaign hook backlog (5 to 15 open, worsens, ties)
-  negotiate   multi-step negotiation, one attitude step per exchange
-  spell       spell cost (tier x power) and homebrew spell checks
-  rewards     check a reward ladder (cadence, triggers, gates)
-  vendors     vendor tiers, reach and prices as days of wage
-  mob         mob members dropped by big hits; left or routed
-  hack        hacking difficulty from system and modifiers
-  settlement  check a settlement card (size band, civic kit, function)
-  favor       seeded favor request by relation and risk
-  xp          foe and story XP award split among survivors
-  morale      2d10 morale check against a modified rating
-  awards      per-player awards, milestones and coins across session logs
-  rooms       check rooms (timer, threat, treat, stake, wonder, dials)
-  session-end rounds left and final turns in seat order
-  resize      add or cut foes for a different party size
-  target      pick a monster's target (marked, threat, reach, roll)
-  playtest    check a blind playtest log
-  mastery     mastery marks per school (4 from one trigger kind, 4th halves the cost)
-  ties        PC bonds and plot ties used across session logs
-  explore     exploring turns: pace and tasks per PC
-  stash       where a keeper hides valuables
-  shop        check shop entries
-  clues       clue tiers per fact
-  repair      stacked damage, diagnose then repair
-  hire        hired help wage by skill level
-  act         gate quests reachable from the other quests' XP
-  pcs         per-PC files and level drift
-  licence     notices for the bundled rules tables
-
+What a command reads (files, fields, modes): tt.py about NAME [NAME...]. Its flags: tt.py NAME --help.
 Exit 2 is a usage or validation error.
 """
 import argparse
@@ -11943,11 +11881,59 @@ def cmd_tactics(a):
     sys.exit(1 if any(c["warnings"] for c in cards) else 0)
 
 
+REFERENCES = Path(__file__).resolve().parents[1] / "skills" / "tablewright" / "references"
+
+
+def command_notes():
+    """The notes per command and the commands per theme, from references/commands.md and the two files it points to."""
+    import re
+    notes, themes, name = {}, [], None
+    for line in (REFERENCES / "commands.md").read_text(encoding="utf-8").splitlines():
+        if line.startswith("### "):
+            name = line[4:]
+            notes[name] = []
+            themes[-1][1].append(name)
+        elif line.startswith("## "):
+            themes.append((line[3:], []))
+            name = None
+        elif name and line.strip():
+            notes[name].append(line)
+    for more in ("subsystems.md", "worlds-loot.md"):
+        for line in (REFERENCES / more).read_text(encoding="utf-8").splitlines():
+            m = re.match(r"- `(?:tt\.py )?([\w-]+)", line)
+            if m and m.group(1) in notes:
+                notes[m.group(1)].append(line)
+    return notes, themes
+
+
+def cmd_about(a):
+    """Print the notes of the named commands only: the whole file is long."""
+    notes, themes = command_notes()
+    if not a.names:
+        for theme, names in themes:
+            print(f"{theme}: {', '.join(names)}")
+        return
+    for n in a.names:
+        if n not in notes:
+            import difflib
+            near = difflib.get_close_matches(n, notes, 3, 0.5)
+            die(f"no command {n!r}" + (f"; close: {', '.join(near)}" if near else "; tt.py about lists them"))
+    for n in a.names:
+        print(f"{n}: {a.helps[n]}" if n in a.helps else n)
+        print("\n".join(notes[n]) + "\n")
+
+
 def main(argv=None):
-    p = argparse.ArgumentParser(prog="tt.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = p.add_subparsers(dest="cmd", required=True)
-    for name, fn in (("encounter", cmd_encounter), ("budget", cmd_budget)):
-        s = sub.add_parser(name)
+    p = argparse.ArgumentParser(prog="tt.py", description=__doc__,
+                                formatter_class=lambda prog: argparse.RawDescriptionHelpFormatter(prog, max_help_position=16, width=150))
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
+    helps = {}
+    s = sub.add_parser("about", help="what a command reads: files, fields, modes; without a name the list by theme")
+    s.add_argument("names", nargs="*", metavar="NAME")
+    s.set_defaults(fn=cmd_about, helps=helps)
+    for name, fn, text in (("encounter", cmd_encounter, "XP total and threat band of a planned fight (pf2e, sf2e, 5e)"),
+                           ("budget", cmd_budget, "XP to spend for a threat, with example foe mixes")):
+        s = sub.add_parser(name, help=text)
         s.add_argument("--system", choices=["pf2e", "sf2e", "5e"], required=name == "budget")
         s.add_argument("--party", type=int, default=4)
         s.add_argument("--level", type=int, required=name == "budget")
@@ -12264,7 +12250,7 @@ def main(argv=None):
     s.add_argument("--mods", help="--route: " + ",".join(ROUTE_MODS))
     s.add_argument("--seed", type=int)
     s.set_defaults(fn=cmd_trade)
-    s = sub.add_parser("cadence", help="do your prep phases fit between sessions (20% slack)")
+    s = sub.add_parser("cadence", help="do your prep phases fit between sessions (20%% slack)")
     s.add_argument("--every-days", type=int, required=True); s.add_argument("--hours", type=float, required=True)
     s.add_argument("--phase", nargs="+", required=True, help="name=hours, e.g. brainstorm=1 select=0.5")
     s.set_defaults(fn=cmd_cadence)
@@ -12908,6 +12894,7 @@ def main(argv=None):
     s.add_argument("file"); s.add_argument("--json", action="store_true"); s.set_defaults(fn=cmd_tactics)
     s = sub.add_parser("licence", help="notices for the bundled tables")
     s.set_defaults(fn=lambda a: print(LICENCE))
+    helps.update({c.dest: c.help.replace("%%", "%") for c in sub._choices_actions if c.help})
     a = p.parse_args(argv)
     if isinstance(getattr(a, "party", None), int) and a.party < 1:
         die("party must be at least 1")
