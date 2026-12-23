@@ -2,6 +2,13 @@
 
 Related: [RESEARCH.md](RESEARCH.md), [LEARNINGS.md](LEARNINGS.md).
 
+## 0.48.0 (2026-12-22)
+- SKILL.md went from 58 KB to 8 KB. It names all commands in one table by task; what each one reads moved, unchanged, to [references/commands.md](skills/tablewright/references/commands.md), one section per command instead of one paragraph per release. Why: the file is loaded on every use (about 15,000 tokens), and Codex reads only about 10,000 tokens of a file, so it never saw the last third.
+- `tt.py about NAME [NAME...]`: a new command that prints the notes of the named commands only; without a name the list by task. A wrong name gets the closest ones.
+- `tt.py --help` is 13 KB, was 23 KB: the commands were listed twice. `encounter` and `budget` have a line, and the line of `cadence` no longer prints a Python dict (a bare percent sign).
+- Notes for `riot`, `spree` and the nine modes of 0.46.0, which SKILL.md only named.
+- Tests: every command has a help line, notes and one place in the table; SKILL.md stays under 12,000 bytes; links in the notes exist.
+
 ## 0.47.0 (2026-12-20)
 - `tactics FILE.json [--json]`: a new command; a 5e tactics card per foe from ability scores, HP, AC, speeds, skills and flags: role (brute, shock attacker, sniper, skirmisher, artillery caster, support caster, parley-first, avoider), planning level from Int, target rule from Wis, opening move (ambush, hit and run, pack), retreat point (cautious 30% HP lost, aggressive 60%, fanatic or mindless never, shock attacker after 3 rounds without a kill) and retreat style (Dash, Dodge, another movement mode, Disengage). A typed `role` that disagrees with the scores warns. Why: foe roles were typed by hand and nothing set when a foe runs. Thresholds labelled book rule, unverified. Method from Keith Ammann, The Monsters Know What They're Doing (chapter "Why These Tactics?") and MOAR! (chapter "How to Analyze a Stat Block"); words and code ours.
 - `references/encounters.md`: a "Read the stat block" checklist, routed from SKILL.md. Same source.
