@@ -1,5 +1,29 @@
 # Research
 
+Related: [CHANGELOG.md](CHANGELOG.md), [LEARNINGS.md](LEARNINGS.md), [TESTS.md](TESTS.md).
+
+## Search plan
+
+Four tracks; every refresh runs at least one query on each, limited to the time since the last check (`<year>` is the current one).
+
+Subject (rules and errata):
+
+- Pathfinder and Starfinder: `https://paizo.com/pathfinder/faq` and the encounter pages of `https://2e.aonprd.com/`
+- D&D: the System Reference Document at `https://www.dndbeyond.com/srd`; `D&D 2024 errata encounter building <year>`
+
+Tooling (calculators, table software, servers):
+
+- `https://foundryvtt.com/releases/`; `https://registry.modelcontextprotocol.io/v0/servers?search=pathfinder` (and `search=dnd`)
+- `path:SKILL.md "initiative"` and `path:SKILL.md dungeon master` on GitHub code search
+
+Practice (people who run games):
+
+- `encounter too easy OR too hard 2024 rules game master <year>`; `running combat faster at the table <year>`
+
+Testing (is a number right):
+
+- `tt.py encounter` against each worked example in the rules it cites; `D&D encounter difficulty simulation <year>`
+
 ## 2026-11-25: first pass
 - PF2e and SF2e encounter budgets (40/60/80/120/160 for four, adjust 10/20/20/30/40 per player) and creature XP by level difference: Archives of Nethys encounter design pages. Checked.
 - D&D 2024 XP budget per character (Low, Moderate, High, levels 1 to 20), no group multiplier: 2024 Basic Rules and SRD 5.2. Checked.

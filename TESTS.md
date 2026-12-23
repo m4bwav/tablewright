@@ -1,5 +1,7 @@
 # Tests
 
+Related: [SKILL.md](skills/tablewright/SKILL.md), [RESEARCH.md](RESEARCH.md), [CHANGELOG.md](CHANGELOG.md), [LEARNINGS.md](LEARNINGS.md).
+
 Unit tests: `python -m pytest -q` (tt.py, made-up characters).
 
 Skill evals: [evals/evals.json](evals/evals.json), four cases. Run with evergreen-test: three runs with the skill and a no-skill baseline.
