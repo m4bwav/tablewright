@@ -23,6 +23,8 @@ New to this? Start with [Getting started](https://github.com/m4bwav/tablewright/
 /plugin install tablewright
 ```
 
+Google Antigravity: `agy plugin install https://github.com/m4bwav/tablewright`.
+
 ## Develop
 
 `python -m pytest -q`. Rules: [AGENTS.md](AGENTS.md).
