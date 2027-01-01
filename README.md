@@ -6,12 +6,12 @@ Tabletop RPG table work, as an agent plugin, for Pathfinder 2e, Starfinder 2e an
 
 ## What it does
 
-- **Encounters**: `tt.py encounter --system pf2e --party 4 --level 3 --foe 5 --foe 2` gives total XP, the threat band and what the next band needs. `tt.py budget --system 5e --party 4 --level 5 --threat high` gives the XP to spend and sample foe counts.
-- **Tracker**: `tt.py tracker init "Hero:17:20" "Goblin:12:6"`, then `next`, `hit`, `heal`, `cond`, `add`, `show`. Downed combatants are skipped.
-- **Sheets**: `tt.py check char.json` and `tt.py sheet char.json --out sheet.md` from a simple common character schema.
-- **Foes**: `tt.py tactics foes.json` reads 5e stat blocks and says how each foe opens, whom it attacks and when it leaves. `tt.py mob` and `tt.py morale` run a crowd as one.
-- **Checks for everything you prepare**: you write a short card, and the command says what is missing. `tt.py prep session.md` finds a session with two leads instead of three, `tt.py rooms --keys rooms.json` a door whose key is behind it, `tt.py mystery case.json` a mystery that stalls on one missed roll. `error:` lines exit 1; `warn:` lines are for you to judge.
-- **Answers without preparation**: `tt.py odds "Is the duke home?" --likely`, `tt.py reaction --approach friendly`, `tt.py building --district docks`, `tt.py weather --days 7`.
+- Encounters: `tt.py encounter --system pf2e --party 4 --level 3 --foe 5 --foe 2` gives total XP, the threat band and what the next band needs. `tt.py budget --system 5e --party 4 --level 5 --threat high` gives the XP to spend and sample foe counts.
+- Tracker: `tt.py tracker init "Hero:17:20" "Goblin:12:6"`, then `next`, `hit`, `heal`, `cond`, `add`, `show`. Downed combatants are skipped.
+- Sheets: `tt.py check char.json` and `tt.py sheet char.json --out sheet.md` from a simple common character schema.
+- Foes: `tt.py tactics foes.json` reads 5e stat blocks and says how each foe opens, whom it attacks and when it leaves. `tt.py mob` and `tt.py morale` run a crowd as one.
+- Checks for everything you prepare: you write a short card, and the command says what is missing. `tt.py prep session.md` finds a session with two leads instead of three, `tt.py rooms --keys rooms.json` a door whose key is behind it, `tt.py mystery case.json` a mystery that stalls on one missed roll. `error:` lines exit 1; `warn:` lines are for you to judge.
+- Answers without preparation: `tt.py odds "Is the duke home?" --likely`, `tt.py reaction --approach friendly`, `tt.py building --district docks`, `tt.py weather --days 7`.
 
 There are 177 commands. The wiki has them by what you want to do, with examples:
 
